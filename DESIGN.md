@@ -38,8 +38,9 @@ it used, and runs `lake build`. Zips are ignored by git.
 - `Soundness.lean` — connects what the logic can form to what the machine can reach.
 - `Executor.lean` — the contract any executor (anything that runs the language)
   must satisfy. It doesn't pick a firing rule.
-- `Program.lean` — what a program is: couplings, initial state, learning rule, growth
-  schedule (abstract form; no text syntax yet).
+- `Program.lean` — what a program is: a genome of developmental steps (touch, grow, link)
+  that develops into the starting structure, plus fading, birth maturity, resources,
+  learning rule and growth schedule. `.golem` files unfold into this.
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 
@@ -246,10 +247,9 @@ Two choices keep it that way:
    stream of input may be enough to keep the machine running, but activity without
    new input would need controlled reuse, possibly limited by strength (as in
    bounded linear logic).
-5. Programs: `Program.lean` still holds a finished starting structure; it should hold the
-   genome as growth rules, with the starting structure being what they grow. Then: a
-   parser for `.golem` files, and the growth schedule taking effect (needs the machine to
-   track age).
+5. Programs: the genome is now a list of developmental steps that `.golem` growth rules
+   unfold into. Still needed: a reader for `.golem` files (parse, then unfold the rules
+   into steps), and the growth schedule taking effect (needs the machine to track age).
 6. The (non-commutative) way inputs combine at a node.
 7. A concrete model of `Magnitude`, to run experiments (also needed for concrete
    examples of `Network.Both`).
