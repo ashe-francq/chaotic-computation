@@ -258,9 +258,12 @@ Two choices keep it that way:
    stream of input may be enough to keep the machine running, but activity without
    new input would need controlled reuse, possibly limited by strength (as in
    bounded linear logic).
-5. Programs: the core form of `.golem` is read (in Lean, by the `golem` command). Still
-   needed: growth-rule functions that unfold into core steps (`examples/rivalry.golem` and
-   `examples/octopus.golem` are sketches of them); a total, proved version of the reader;
+5. Programs: `.golem` files are read in full (in Lean, by the `golem` command), growth
+   rules included, and unfold into core steps. `examples/rivalry.golem` unfolds into exactly
+   the same steps as `examples/core/rivalry.golem`; `examples/octopus.golem` into 975 steps
+   with 320 suckers. Still needed: the learning rule written in the file (currently supplied
+   by the engine); a "nearby" move that depends on the grown network; a total, proved
+   version of the reader;
    and the growth schedule taking effect (needs the machine to track age).
    Parked on purpose: pausing a running mind and writing it back out as a `.golem` file.
    Freezing it into written numbers means choosing a precision, which quietly rounds away

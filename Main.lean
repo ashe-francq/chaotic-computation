@@ -7,7 +7,7 @@ def showDecimal (d : Decimal) : String :=
     let cs := (toString d.digits).toList
     let cs := List.replicate (d.places + 1 - cs.length) '0' ++ cs
     let k := cs.length - d.places
-    String.mk (cs.take k) ++ "." ++ String.mk (cs.drop k)
+    String.ofList (cs.take k) ++ "." ++ String.ofList (cs.drop k)
 
 def showStrengths (s : Strengths Decimal) : String :=
   s!"excite {showDecimal s.excite}, inhibit {showDecimal s.inhibit}, modulate {showDecimal s.modulate}"
@@ -28,7 +28,11 @@ def main (args : List String) : IO UInt32 := do
       pure 1
     | .ok P =>
       IO.println s!"mind {P.name}"
-      IO.println s!"  touches the world at: {", ".intercalate P.touches}"
+      let ts := P.touches
+      if ts.length ≤ 8 then
+        IO.println s!"  touches the world at: {", ".intercalate ts}"
+      else
+        IO.println s!"  touches the world at {ts.length} places: {", ".intercalate (ts.take 5)}, …"
       IO.println s!"  genome ({P.genome.length} steps):"
       for st in P.genome do IO.println s!"    {showStep st}"
       IO.println s!"  resources {showDecimal P.resources}, birth maturity {showDecimal P.birthMaturity}"

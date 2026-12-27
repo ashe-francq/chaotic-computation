@@ -1,17 +1,7 @@
 # rivalry.golem
-# Sketch of the program language, second draft (nothing reads it yet).
-#
-# A program doesn't list parts. It gives seeds (where the mind touches the
-# world) and growth rules: small, local, reusable functions, Nix-style.
-# Whatever structure there is comes out of applying them. Names are only for
-# whoever writes the program; the machine just sees nodes.
-#
-# Primitives used here:
-#   touch                 a seed: a node coupled to the world, both ways
-#   grow from x { ... }   a new node, connected from x with these strengths
-#   link a b { ... }      a connection from a to b with these strengths
-#   nearby k x            the nodes within k connections of x (local only)
-# Strengths: any mix of excite, inhibit, modulate. Nothing is classified.
+# Two eyes see different things; what they feed competes, like binocular rivalry.
+# Written with growth rules: small reusable functions that unfold into
+# touch, grow and link steps (see core/rivalry.golem for the long-hand version).
 
 mind rivalry
 
@@ -25,8 +15,8 @@ let
     (link b a { inhibit = 0.6; })
   ];
 
-  # a modulator, like noradrenaline: grows anywhere, tunes whatever is nearby
-  modulator = near: grow from near { modulate = 0.3; reach = nearby 2 near; };
+  # a modulator, like noradrenaline: grows off something and tunes it
+  modulator = near: grow from near { modulate = 0.3; };
 
 in {
   left-eye  = touch;
@@ -37,8 +27,8 @@ in {
 
   conflict = compete face house;   # where "both" can happen
   arousal  = modulator face;
+  reach    = link arousal house { modulate = 0.3; };
 
-  resources = 10;                  # free capacity for later growth
-  learning  = sliding { crossover = trace; };
+  resources = 10;
   schedule  = { 0 = 1.0; 100 = 0.5; 1000 = 0.1; };   # slows, never stops
 }

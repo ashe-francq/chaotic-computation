@@ -1,23 +1,18 @@
 # octopus.golem
-# Sketch: a mind with no centre. Most of an octopus's neurons are in its arms,
-# and each arm senses, decides and acts half on its own. Nothing here says
-# "brain" or "arm"; there are only seeds and local growth rules, and the shape
-# comes out of applying them.
-#
-# Extra primitives used here:
-#   chain n f x       apply growth rule f n times, each step growing off the last
-#   cycle n f         n nodes grown by f, each linked to the next, in a loop
-#   map f xs          apply f to each of xs
-#   each-pair f xs    apply f to each neighbouring pair in xs
+# A mind with no centre. Most of an octopus's neurons are in its arms, and each
+# arm senses, decides and acts half on its own. Nothing here says "brain" or
+# "arm": there are only local growth rules, and the shape comes out of them.
 
 mind octopus
 
 let
-  # one segment: a small local cell, linked forward from the previous one,
-  # with a sucker of its own that touches the world (tastes and grips)
+  # one segment: a cell grown forward from the previous one,
+  # with a sucker of its own touching the world (it tastes and grips)
   segment = prev:
-    let cell = grow from prev { excite = 0.5; };
-    in [ cell (link cell touch { excite = 0.4; }) ];
+    let
+      cell   = grow from prev { excite = 0.5; };
+      sucker = link touch cell { excite = 0.4; };
+    in cell;
 
   # a limb is just segments chained along, each only talking to its neighbours
   limb = n: base: chain n segment base;
@@ -26,11 +21,10 @@ let
   restrain = a: b: link a b { inhibit = 0.2; };
 
 in {
-  ring  = cycle 8 (grow { excite = 0.3; });   # a loose ring, not a command centre
-  limbs = map (limb 40) ring;                 # eight limbs, forty segments each
+  ring  = cycle 8 { excite = 0.3; };   # a loose ring, not a command centre
+  limbs = map (limb 40) ring;          # eight limbs, forty segments each
   calm  = each-pair restrain ring;
 
   resources = 200;
-  learning  = sliding { crossover = trace; };
   schedule  = { 0 = 1.0; 500 = 0.3; };
 }
