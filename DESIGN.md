@@ -38,6 +38,8 @@ it used, and runs `lake build`. Zips are ignored by git.
 - `Soundness.lean` — connects what the logic can form to what the machine can reach.
 - `Executor.lean` — the contract any executor (anything that runs the language)
   must satisfy. It doesn't pick a firing rule.
+- `Program.lean` — what a program is: couplings, initial state, learning rule, growth
+  schedule (abstract form; no text syntax yet).
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 
@@ -83,6 +85,13 @@ tool used to describe the machine, not a layer of it.
   compound is its own thing, so "not" never needs pushing inside one. When reading
   chains, exclusion runs earlier-to-later; reaching back only happens through an actual
   feedback path, which costs resources like any other step.
+- **Proofs are relative to a moment.** `Derives` uses whatever excludes what *right now*;
+  as inhibition grows and fades, the same derivation may stop holding.
+- **A derivation describes a route that exists now.** Its ordered assumptions match the
+  order activation would run along a path, and each step matches crossing a real
+  connection in the current network. It says what *could* be brought about, not what is
+  firing. Describing a route never changes the machine. (The name `Derives` is kept,
+  read as "can form", not "is proven".)
 - **Possible vs actual.** `Derives` says what *could* be formed. A snapshot says what
   *is* present. A compound needs its parts to form, but once formed it can be present
   on its own (pattern completion).
@@ -232,8 +241,8 @@ Two choices keep it that way:
    stream of input may be enough to keep the machine running, but activity without
    new input would need controlled reuse, possibly limited by strength (as in
    bounded linear logic).
-5. Programs: the syntax for writing one (couplings, initial states, genome, growth
-   schedule), and how an executor runs one.
+5. Programs: the abstract form exists (`Program.lean`). Still needed: a text syntax for
+   writing one, and the growth schedule taking effect (needs the machine to track age).
 6. The (non-commutative) way inputs combine at a node.
 7. A concrete model of `Magnitude`, to run experiments (also needed for concrete
    examples of `Network.Both`).
@@ -241,6 +250,9 @@ Two choices keep it that way:
    continuously).
 
 ## Proofs worth adding later
+
+- Soundness for contract-following machines: every derivation matches a route in the
+  network at that moment.
 
 - No explosion in `Derives`: `A` and "not A" never form an unrelated statement.
 - That `prod A A` cannot be formed from a single `A` (needs reasoning about all
