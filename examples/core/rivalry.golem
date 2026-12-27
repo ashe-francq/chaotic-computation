@@ -1,0 +1,22 @@
+# rivalry.golem, core form: what the growth rules in ../rivalry.golem unfold into.
+# Two eyes feed two things that rule each other out; a modulator tunes both.
+
+mind rivalry {
+  touch left-eye;
+  touch right-eye;
+
+  grow face  from left-eye  { excite = 0.8; };
+  grow house from right-eye { excite = 0.8; };
+
+  # face and house exclude each other: this is where "both" can happen
+  link face -> house { inhibit = 0.6; };
+  link house -> face { inhibit = 0.6; };
+
+  # a modulator, like noradrenaline
+  grow arousal from face { modulate = 0.3; };
+  link arousal -> house  { modulate = 0.3; };
+
+  resources = 10;
+  birth-maturity = 1;
+  schedule = { 0 = 1.0; 100 = 0.5; 1000 = 0.1; };
+}

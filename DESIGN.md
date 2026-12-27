@@ -41,6 +41,11 @@ it used, and runs `lake build`. Zips are ignored by git.
 - `Program.lean` — what a program is: a genome of developmental steps (touch, grow, link)
   that develops into the starting structure, plus fading, birth maturity, resources,
   learning rule and growth schedule. `.golem` files unfold into this.
+- `Golem/Core.lean` — the core of the `.golem` language (one mind: touch, grow and link
+  steps plus parameters), and how it becomes a `Program`. Numbers stay exactly as
+  written until an engine interprets them.
+- `Golem/Read.lean` and `Main.lean` — the reader and the `golem` command:
+  `just read examples/core/rivalry.golem`.
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 
@@ -181,6 +186,12 @@ tool used to describe the machine, not a layer of it.
 - **Self-modification can emerge but isn't built in.** The substrate must allow
   activity to modulate plasticity elsewhere (like neuromodulation).
 - **Memory is a growing network** that reacts to capacity rather than hitting a wall.
+- **The language has a small, stable core** that every engine must understand: one mind,
+  its genome steps (touch, grow, link) and its parameters, like SQL's core. Everything
+  else (growth-rule functions, and later extensions) unfolds into or sits beside it.
+- **Lean is the specification; LaTeX the write-up.** The reader is written in Lean for
+  now. An engine's language is chosen once there's an engine; whatever it is, it is
+  checked against the Lean definitions.
 - **Programs are written in `.golem` files**, a declarative language of its own, Nix-like.
   A program doesn't list parts: it gives *seeds* (where the mind touches the world) and
   *growth rules* (small, local, reusable functions, not classes). Structure, including
@@ -247,9 +258,13 @@ Two choices keep it that way:
    stream of input may be enough to keep the machine running, but activity without
    new input would need controlled reuse, possibly limited by strength (as in
    bounded linear logic).
-5. Programs: the genome is now a list of developmental steps that `.golem` growth rules
-   unfold into. Still needed: a reader for `.golem` files (parse, then unfold the rules
-   into steps), and the growth schedule taking effect (needs the machine to track age).
+5. Programs: the core form of `.golem` is read (in Lean, by the `golem` command). Still
+   needed: growth-rule functions that unfold into core steps (`examples/rivalry.golem` and
+   `examples/octopus.golem` are sketches of them); a total, proved version of the reader;
+   and the growth schedule taking effect (needs the machine to track age).
+   Parked on purpose: pausing a running mind and writing it back out as a `.golem` file.
+   Freezing it into written numbers means choosing a precision, which quietly rounds away
+   exactly what never truly reaches zero.
 6. The (non-commutative) way inputs combine at a node.
 7. A concrete model of `Magnitude`, to run experiments (also needed for concrete
    examples of `Network.Both`).

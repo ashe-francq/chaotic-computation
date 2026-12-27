@@ -4,3 +4,6 @@ defaultTargets = ["ChaoticComputation"]
 
 [[lean_lib]]
 name = "ChaoticComputation"
+[[lean_exe]]
+name = "golem"
+root = "Main"

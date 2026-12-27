@@ -61,3 +61,8 @@ unzip zip="":
 # Build the project.
 build:
     lake build
+
+# Read a .golem file and print what it declares.
+read file:
+    lake build golem
+    ./.lake/build/bin/golem {{file}}
