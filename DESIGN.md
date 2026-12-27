@@ -180,6 +180,11 @@ tool used to describe the machine, not a layer of it.
 - **Self-modification can emerge but isn't built in.** The substrate must allow
   activity to modulate plasticity elsewhere (like neuromodulation).
 - **Memory is a growing network** that reacts to capacity rather than hitting a wall.
+- **Programs are written in `.golem` files**, a declarative language of its own, Nix-like.
+  A program doesn't list parts: it gives *seeds* (where the mind touches the world) and
+  *growth rules* (small, local, reusable functions, not classes). Structure, including
+  whether there is any centre at all, comes out of applying them; the same engine could
+  grow a mammal-like mind or an octopus-like one. Sketches are in `examples/`.
 - **A program is a body plan for a mind.** Not inputs and outputs, but *couplings*:
   places where the machine touches the world, both ways (enactivism: perception is
   something you do). Plus initial states, a genome for how it grows, and a growth
@@ -241,8 +246,10 @@ Two choices keep it that way:
    stream of input may be enough to keep the machine running, but activity without
    new input would need controlled reuse, possibly limited by strength (as in
    bounded linear logic).
-5. Programs: the abstract form exists (`Program.lean`). Still needed: a text syntax for
-   writing one, and the growth schedule taking effect (needs the machine to track age).
+5. Programs: `Program.lean` still holds a finished starting structure; it should hold the
+   genome as growth rules, with the starting structure being what they grow. Then: a
+   parser for `.golem` files, and the growth schedule taking effect (needs the machine to
+   track age).
 6. The (non-commutative) way inputs combine at a node.
 7. A concrete model of `Magnitude`, to run experiments (also needed for concrete
    examples of `Network.Both`).
