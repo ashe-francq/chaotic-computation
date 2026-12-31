@@ -66,3 +66,7 @@ build:
 read file:
     lake build golem
     ./.lake/build/bin/golem {{file}}
+
+# Check that no theorem uses classical logic (or sorry).
+axioms:
+    ./scripts/check-axioms.sh

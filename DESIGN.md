@@ -3,6 +3,12 @@
 A record of the decisions behind this project, so they don't get lost or
 undone by accident. Each Lean file also starts with a short explanation.
 
+See also: `CLAUDE.md` (working rules), `docs/WORKFLOW.md` (how the work is done),
+`docs/LANGUAGE.md` (the `.golem` language), `docs/OPEN-PROBLEMS.md` (what's next),
+`docs/HISTORY.md` (what was rejected and why) and `docs/CODE-MAP.md`.
+
+These are .gitignored so not all repositories will have them available if cloned.
+
 ## What this is
 
 An **online dialetheic learner**: a machine that takes in its environment
@@ -23,7 +29,8 @@ the same time.
 
 ## Updating from a zip
 
-Run `just unzip`. It picks the newest `chaotic-computation*.zip` from the repo root
+Only needed when an update arrives as a zip from a Claude chat; working in the repo
+directly doesn't use it. Run `just unzip`. It picks the newest `chaotic-computation*.zip` from the repo root
 or `~/Downloads` (so numbered downloads like `chaotic-computation (3).zip` work), or
 takes a path: `just unzip some.zip`. It never touches `.git` or `.lake`, never
 deletes project files, lists any `.lean` files the zip doesn't have, removes the zip
@@ -223,8 +230,8 @@ tool used to describe the machine, not a layer of it.
 ## Classical vs constructive
 
 Lean's core logic is constructive; classical reasoning only enters through extra
-axioms. `#print axioms <name>` shows which a theorem uses. **No theorem in the project
-uses classical logic.** Some use `propext` (equivalent statements can be swapped) or
+axioms. `#print axioms <name>` shows which a theorem uses, and `just axioms` checks every
+theorem at once. **No theorem in the project uses classical logic.** Some use `propext` (equivalent statements can be swapped) or
 `Quot.sound` (which gives function extensionality: functions that agree everywhere are
 equal); neither gives excluded middle.
 

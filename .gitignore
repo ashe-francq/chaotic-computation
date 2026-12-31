@@ -4,3 +4,9 @@
 
 # update zips dropped into the repo
 *.zip
+
+# private notes for Claude Code (people, plans, dates)
+CLAUDE.local.md
+CLAUDE.md
+
+docs/
