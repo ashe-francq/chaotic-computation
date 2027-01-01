@@ -179,7 +179,13 @@ tool used to describe the machine, not a layer of it.
   compatible with "nothing is deleted except by damage": what never got established
   was never really there.
 - **Conflict builds inhibition.** While both ends of an inhibitory connection are active,
-  its inhibition does not shrink.
+  its inhibition does not shrink. Once the conflict is over, it may fade.
+- **The contract looks inside a run, not just at its two ends.** Runs compose, so a rule
+  comparing only start and end binds however long the run goes on. An earlier version did
+  this, and a node born during a run could never fire or mature until new input arrived. Now
+  "while" means at every moment of the run (`Executor.During`), causes may occur at any moment
+  of it (`Executor.Sometime`), and activation may travel through connections grown along the
+  way (`Executor.Travels`).
 - **The contract is goal-neutral.** Creativity is this project's aim, but it lives in
   the judge and in engine choices, never in the contract, so others can run the same
   machine toward other objectives.
@@ -257,7 +263,10 @@ Two choices keep it that way:
    machine that grows is proved to meet everything. Still needed: **timing** (needs a
    record of when nodes fired); the program's growth schedule; a smoother capacity rule (growth
    slowing as resources shrink, not just stopping at zero); and connecting executors to
-   `Soundness` (an executor's runs give the `Reach` relation).
+   `Soundness` (an executor's runs give the `Reach` relation). Undecided: whether something
+   must eventually become active (a machine that sits still passes for now), and whether
+   `stronger_fizzles_less` should cover whole runs, since a stronger push to an inhibitory
+   node could silence a source before it delivers.
 3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
    but for now a path counts as active when all its nodes are active at once; real
    timing comes with the online step.

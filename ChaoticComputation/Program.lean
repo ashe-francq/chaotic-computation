@@ -36,8 +36,7 @@ connections have positive maturity, so they can fade but are never deleted as
 unused newborns (`genome_kept`). Every coupling must end up connected.
 
 Still open: the growth schedule is recorded but not yet used by the contract
-(that needs the machine to keep track of its age), and nothing reads `.golem`
-files yet.
+(that needs the machine to keep track of its age).
 -/
 
 /-- The three strengths a connection can carry, in any mix. -/

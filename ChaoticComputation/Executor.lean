@@ -16,7 +16,14 @@ What the contract requires so far (see also "how both is protected" below):
   for `t` then `u` is the same as running for `t + u`.
 * **Activation only travels real paths.** After running, any active node was
   either active already or reachable from something active along real
-  excitatory connections. Nothing lights up from nowhere.
+  excitatory connections, each crossed at a moment when it existed (so paths can
+  run through connections grown along the way). Nothing lights up from nowhere.
+* **Rules look inside a run, not just at its two ends.** Runs compose, so a rule
+  that compared only the start with the end would bind however long the run went
+  on: something born during a run could never mature or fire. So rules about what
+  happens *while* something holds ask for it at every moment of the run
+  (`Executor.During`), and rules about what caused a change ask for some moment
+  of the run (`Executor.Sometime`).
 
 How "both" is protected, in two ways:
 
@@ -47,9 +54,11 @@ lets it fade. **Modulation** (like serotonin) arrives only through real
 modulatory connections and tunes how a node learns.
 
 **Learning is applied.** Each executor supplies a `LearningRule`, and every run
-must move each connection in the direction that rule says: strengthen when the
-target's trace ends above the crossover point, weaken when below. The crossover
-point comes from the target's earlier trace and the modulation reaching it.
+must move each connection in the direction that rule says: strengthen while the
+target's trace stays above the crossover point, weaken while it stays below. The
+crossover point comes from the target's earlier trace and the modulation reaching
+it, and slides as they change. A run where the trace crosses over is judged stretch
+by stretch, not as a whole.
 **Conflict builds inhibition**: while both ends of an inhibitory connection are
 active, its inhibition does not shrink.
 
@@ -172,6 +181,28 @@ structure Executor (R T M : Type) [Magnitude T] [Magnitude M] where
   shape; each may pick its own curve. -/
   learning : LearningRule M
 
+/-- `P` holds at every moment while `E` runs for `t` from `s`, both ends included.
+A moment is a way of splitting `t` into time already passed and time left. -/
+def Executor.During {R T M : Type} [Magnitude T] [Magnitude M]
+    (E : Executor R T M) (t : T) (s : MachineState R T M)
+    (P : MachineState R T M → Prop) : Prop :=
+  ∀ u v : T, u + v = t → P (E.run u s)
+
+/-- `P` holds at some moment while `E` runs for `t` from `s`, both ends included. -/
+def Executor.Sometime {R T M : Type} [Magnitude T] [Magnitude M]
+    (E : Executor R T M) (t : T) (s : MachineState R T M)
+    (P : MachineState R T M → Prop) : Prop :=
+  ∃ u v : T, u + v = t ∧ P (E.run u s)
+
+/-- Activation can travel from `a` to `b` while `E` runs for `t` from `s`: a chain
+of real excitatory links (possibly empty), crossed in order, each at a moment when
+it exists. Unlike `Network.Reaches`, this follows the network as it grows. -/
+inductive Executor.Travels {R T M : Type} [Magnitude T] [Magnitude M]
+    (E : Executor R T M) : T → MachineState R T M → R → R → Prop where
+  | stay (t : T) (s : MachineState R T M) (a : R) : E.Travels t s a a
+  | cross {t u v : T} {s : MachineState R T M} {a b c : R} : u + v = t →
+      (E.run u s).network.Linked a b → E.Travels v (E.run u s) b c → E.Travels t s a c
+
 /-- The contract every executor must satisfy. -/
 structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
     (E : Executor R T M) : Prop where
@@ -206,15 +237,18 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
   in_use_kept : ∀ s (t : T), ∀ c ∈ s.network.connections,
     s.active c.source → s.active c.target → (E.run t s).Survives c
   /-- Growth is justified: every connection after a run either existed before, or
-  grew while there were resources, in one of two ways. **Recruitment**: it joins two
-  nodes that were active together. **Birth from conflict**: it attaches a brand-new
-  node to a node that was in a both state. -/
+  was missing at some moment of the run when there were resources and a reason to
+  grow it. **Recruitment**: it joins two nodes that were active together. **Birth
+  from conflict**: it attaches a brand-new node to a node that was in a both
+  state. -/
   growth_justified : ∀ s (t : T), ∀ c' ∈ (E.run t s).network.connections,
     (∃ c ∈ s.network.connections, c.SameEnds c') ∨
-    ((Magnitude.zero : M) < s.resources ∧
-      ((s.active c'.source ∧ s.active c'.target) ∨
-       (¬ s.network.Has c'.source ∧ s.network.Both s.active c'.target) ∨
-       (¬ s.network.Has c'.target ∧ s.network.Both s.active c'.source)))
+    E.Sometime t s fun m =>
+      (¬ ∃ c ∈ m.network.connections, c.SameEnds c') ∧
+      (Magnitude.zero : M) < m.resources ∧
+      ((m.active c'.source ∧ m.active c'.target) ∨
+       (¬ m.network.Has c'.source ∧ m.network.Both m.active c'.target) ∨
+       (¬ m.network.Has c'.target ∧ m.network.Both m.active c'.source))
   /-- Growth is mandatory, but unhurried: if a node stays in a both state and there
   are free resources (and room for a new node), something new grows at some point.
   Nothing says how soon, so growth can become rare and slow (as with age), but it
@@ -224,50 +258,66 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
     (Magnitude.zero : M) < s.resources → (∃ x : R, ¬ s.network.Has x) →
     ∃ t : T, ∃ c' ∈ (E.run t s).network.connections,
       ¬ ∃ c ∈ s.network.connections, c.SameEnds c'
-  /-- Newborns aren't established: a connection that didn't exist before starts at
-  zero maturity, so it survives only if it gets used. -/
+  /-- Newborns aren't established: maturity only rises above zero through use. A
+  connection with some maturity either had some before the run, or was at zero at
+  some moment of the run while in use (both ends active). So newborns start at zero
+  and survive only if they get used. -/
   newborn_unestablished : ∀ s (t : T), ∀ c' ∈ (E.run t s).network.connections,
-    ¬ (∃ c ∈ s.network.connections, c.SameEnds c') → c'.maturity = Magnitude.zero
-  /-- A node that stays active never loses trace: activity builds memory. -/
-  trace_builds : ∀ s (t : T) r, s.active r → (E.run t s).active r →
+    (Magnitude.zero : M) < c'.maturity →
+    (∃ c ∈ s.network.connections, c.SameEnds c' ∧ (Magnitude.zero : M) < c.maturity) ∨
+    E.Sometime t s fun m =>
+      ∃ c ∈ m.network.connections, c.SameEnds c' ∧ c.maturity = Magnitude.zero ∧
+        m.active c.source ∧ m.active c.target
+  /-- While a node stays active it never loses trace: activity builds memory. -/
+  trace_builds : ∀ s (t : T) r, E.During t s (fun m => m.active r) →
     s.trace r ≤ (E.run t s).trace r
-  /-- A node that stays quiet never gains trace: memory fades without activity. -/
-  trace_fades : ∀ s (t : T) r, ¬ s.active r → ¬ (E.run t s).active r →
+  /-- While a node stays quiet it never gains trace: memory fades without activity. -/
+  trace_fades : ∀ s (t : T) r, E.During t s (fun m => ¬ m.active r) →
     (E.run t s).trace r ≤ s.trace r
-  /-- Modulation only arrives through real modulatory connections. -/
+  /-- Modulation only arrives through real modulatory connections, which may have
+  grown during the run. -/
   modulation_real : ∀ s (t : T) r,
     (Magnitude.zero : M) < (E.run t s).modulation r →
     (Magnitude.zero : M) < s.modulation r ∨
-      ∃ c ∈ s.network.connections, c.target = r ∧ (Magnitude.zero : M) < c.modulate
+      E.Sometime t s fun m =>
+        ∃ c ∈ m.network.connections, c.target = r ∧ (Magnitude.zero : M) < c.modulate
   /-- Learning is applied: each connection moves in the direction its learning
-  rule says, judged by how its target's trace compares with the crossover point
-  (set by the target's earlier trace and the modulation reaching it). -/
+  rule says. While the target's trace stays above every crossover point set so far in
+  the run, the connection doesn't weaken; while it stays below, it doesn't
+  strengthen. (`u` is when a crossover point is set, from the trace and modulation
+  at that moment; `v` is how much later the trace is compared with it.) -/
   learning_applied : ∀ s (t : T), ∀ c ∈ s.network.connections, (E.run t s).Survives c →
     ∃ c' ∈ (E.run t s).network.connections, c.SameEnds c' ∧
-      let θ := E.learning.threshold (s.trace c.target) (s.modulation c.target)
-      let y := (E.run t s).trace c.target
-      (θ < y → c.excite ≤ c'.excite) ∧ (y < θ → c'.excite ≤ c.excite)
-  /-- Conflict builds inhibition: while both ends of an inhibitory connection are
-  active (a both state), its inhibitory strength does not shrink. -/
+      let θ := fun m : MachineState R T M =>
+        E.learning.threshold (m.trace c.target) (m.modulation c.target)
+      ((∀ u v w : T, u + v + w = t →
+          θ (E.run u s) < (E.run v (E.run u s)).trace c.target) → c.excite ≤ c'.excite) ∧
+      ((∀ u v w : T, u + v + w = t →
+          (E.run v (E.run u s)).trace c.target < θ (E.run u s)) → c'.excite ≤ c.excite)
+  /-- Conflict builds inhibition: while both ends of an inhibitory connection stay
+  active (a both state), its inhibitory strength does not shrink. Once the conflict
+  is over, it may fade. -/
   conflict_builds_inhibition : ∀ s (t : T), ∀ c ∈ s.network.connections,
     (E.run t s).Survives c →
     ∃ c' ∈ (E.run t s).network.connections, c.SameEnds c' ∧
-      (s.active c.source → s.active c.target →
+      (E.During t s (fun m => m.active c.source ∧ m.active c.target) →
         (Magnitude.zero : M) < c.inhibit → c.inhibit ≤ c'.inhibit)
-  /-- Excitation only arrives through real excitatory connections. -/
+  /-- Excitation only arrives through real excitatory connections, which may have
+  grown during the run. -/
   excitation_real : ∀ s (t : T) r,
     (Magnitude.zero : M) < (E.run t s).excitation r →
     (Magnitude.zero : M) < s.excitation r ∨
-      ∃ c ∈ s.network.connections, c.target = r ∧ (Magnitude.zero : M) < c.excite
+      E.Sometime t s fun m =>
+        ∃ c ∈ m.network.connections, c.target = r ∧ (Magnitude.zero : M) < c.excite
   /-- Fairness: a connection that keeps being driven can't fizzle forever. If its
   source stays active, its push reaches the target at some point. Nothing says
   when, and nothing says whether the delays are random, chaotic or just messy. -/
   eventually_delivers : ∀ s, ∀ c ∈ s.network.connections,
     (Magnitude.zero : M) < c.excite → (∀ t : T, (E.run t s).active c.source) →
     ∃ t : T, (Magnitude.zero : M) < (E.run t s).excitation c.target
-  /-- Activation only travels real paths. -/
+  /-- Activation only travels real paths, following the network as it grows. -/
   real_paths : ∀ s (t : T) r, (E.run t s).active r →
-    ∃ a, s.active a ∧ s.network.Reaches a r
+    ∃ a, s.active a ∧ E.Travels t s a r
 
 /-! ## A machine that meets the contract
 
@@ -615,17 +665,22 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
       rcases (s.push a).grow_new fresh hc' with hold | ⟨c, hc, h1, h2, h3, hr, hnew⟩
       · exact Or.inl ⟨c', hold, rfl, rfl⟩
       · subst hnew
-        refine Or.inr ⟨hr, Or.inr (Or.inr ⟨hfresh _, h2, c, hc, rfl, h1, h3⟩)⟩
+        refine Or.inr ⟨Magnitude.zero, t, Magnitude.zero_add t, ?_⟩
+        rw [Executor.minimal_run_zero]
+        refine ⟨?_, hr, Or.inr (Or.inr ⟨hfresh _, h2, c, hc, rfl, h1, h3⟩)⟩
+        rintro ⟨d, hd, _, htgt⟩
+        exact hfresh s.network ⟨d, hd, Or.inr htgt⟩
   newborn_unestablished := by
-    intro s t c' hc' hnew
+    intro s t c' hc' hmat
     by_cases ht : t = Magnitude.zero
     · subst ht
       rw [Executor.minimal_run_zero] at hc'
-      exact absurd ⟨c', hc', rfl, rfl⟩ hnew
+      exact Or.inl ⟨c', hc', ⟨rfl, rfl⟩, hmat⟩
     · rw [Executor.minimal_run_pos ht] at hc'
       rcases (s.push a).grow_new fresh hc' with hold | ⟨c, _, _, _, _, _, hc'eq⟩
-      · exact absurd ⟨c', hold, rfl, rfl⟩ hnew
-      · subst hc'eq; rfl
+      · exact Or.inl ⟨c', hold, ⟨rfl, rfl⟩, hmat⟩
+      · subst hc'eq
+        exact absurd rfl (Magnitude.ne_zero_of_pos hmat)
   eventually_grows := by
     intro s r hboth hres _
     obtain ⟨τ, hτ⟩ := (Magnitude.exists_pos : ∃ x : T, Magnitude.zero < x)
@@ -642,9 +697,9 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
     · rintro ⟨c₁, hc₁, _, htgt⟩
       exact hfresh s.network ⟨c₁, hc₁, Or.inr htgt⟩
   trace_builds := by
-    intro s t r _ _; rw [Executor.minimal_trace]; exact Magnitude.le_refl _
+    intro s t r _; rw [Executor.minimal_trace]; exact Magnitude.le_refl _
   trace_fades := by
-    intro s t r _ _; rw [Executor.minimal_trace]; exact Magnitude.le_refl _
+    intro s t r _; rw [Executor.minimal_trace]; exact Magnitude.le_refl _
   modulation_real := by
     intro s t r h; rw [Executor.minimal_modulation] at h; exact Or.inl h
   learning_applied := by
@@ -653,14 +708,15 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
       fun _ => Magnitude.le_refl _, fun _ => Magnitude.le_refl _⟩
   conflict_builds_inhibition := by
     intro s t c hc _
-    exact ⟨c, Executor.minimal_mem t s hc, ⟨rfl, rfl⟩, fun _ _ _ => Magnitude.le_refl _⟩
+    exact ⟨c, Executor.minimal_mem t s hc, ⟨rfl, rfl⟩, fun _ _ => Magnitude.le_refl _⟩
   excitation_real := by
     intro s t r h
     by_cases ht : t = Magnitude.zero
     · subst ht; rw [Executor.minimal_run_zero] at h; exact Or.inl h
     · rw [Executor.minimal_run_pos ht, MachineState.grow_excitation] at h
       rcases MachineState.push_excitation s a r with ⟨hf, _⟩ | ⟨_, e⟩
-      · exact Or.inr hf
+      · refine Or.inr ⟨Magnitude.zero, t, Magnitude.zero_add t, ?_⟩
+        rw [Executor.minimal_run_zero]; exact hf
       · rw [e] at h; exact Or.inl h
   eventually_delivers := by
     intro s c hc hpos _
@@ -673,13 +729,46 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
   real_paths := by
     intro s t r h
     rw [Executor.minimal_active] at h
-    exact ⟨r, h, .refl r⟩
+    exact ⟨r, h, .stay t s r⟩
 
-/-- Running twice in a row still only activates things reachable from what was
-active at the very start. -/
+/-- Something that happens during the first of two runs happens during the whole. -/
+theorem Executor.Sometime.first {R T M : Type} [Magnitude T] [Magnitude M]
+    {E : Executor R T M} {s : MachineState R T M} {t : T} (u : T)
+    {P : MachineState R T M → Prop} (h : E.Sometime t s P) : E.Sometime (t + u) s P := by
+  obtain ⟨x, y, hxy, hp⟩ := h
+  exact ⟨x, y + u, by rw [← Magnitude.add_assoc, hxy], hp⟩
+
+/-- Something that happens during the second of two runs happens during the whole. -/
+theorem Executor.Lawful.sometime_second {R T M : Type} [Magnitude T] [Magnitude M]
+    {E : Executor R T M} (hE : E.Lawful) {s : MachineState R T M} {t u : T}
+    {P : MachineState R T M → Prop} (h : E.Sometime u (E.run t s) P) :
+    E.Sometime (t + u) s P := by
+  obtain ⟨x, y, hxy, hp⟩ := h
+  refine ⟨t + x, y, by rw [Magnitude.add_assoc, hxy], ?_⟩
+  rw [hE.run_add]; exact hp
+
+/-- Travelling during one run and then during the next is travelling during both. -/
+theorem Executor.Lawful.travels_trans {R T M : Type} [Magnitude T] [Magnitude M]
+    {E : Executor R T M} (hE : E.Lawful) {s : MachineState R T M} {t u : T} {a b c : R}
+    (h₁ : E.Travels t s a b) (h₂ : E.Travels u (E.run t s) b c) :
+    E.Travels (t + u) s a c := by
+  induction h₁ with
+  | stay t s a =>
+    cases h₂ with
+    | stay => exact .stay _ _ _
+    | @cross _ x y _ _ b _ hxy hl hrest =>
+      rw [← hE.run_add] at hl hrest
+      exact .cross (by rw [Magnitude.add_assoc, hxy]) hl hrest
+  | @cross t x y s a b c hxy hl _ ih =>
+    subst hxy
+    rw [hE.run_add] at h₂
+    exact .cross (Magnitude.add_assoc x y u).symm hl (ih h₂)
+
+/-- Running twice in a row still only activates things that activation could travel
+to from what was active at the very start. -/
 theorem Executor.Lawful.real_paths_twice {R T M : Type} [Magnitude T] [Magnitude M]
     {E : Executor R T M} (hE : E.Lawful) (s : MachineState R T M) (t u : T) (r : R)
     (h : (E.run u (E.run t s)).active r) :
-    ∃ a, s.active a ∧ s.network.Reaches a r := by
+    ∃ a, s.active a ∧ E.Travels (t + u) s a r := by
   rw [← hE.run_add] at h
   exact hE.real_paths s (t + u) r h
