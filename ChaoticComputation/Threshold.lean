@@ -1,11 +1,12 @@
 import ChaoticComputation.Semantics.Tribool
 
 /-!
-# The threshold, step one: odd loops
+# The threshold: odd loops, one and many
 
 The main goal (see `DESIGN.md`) is a threshold between consistent and inconsistent
 learners: past some amount of conflicting context, there are works that only an
-inconsistent learner can make. This file holds its smallest version.
+inconsistent learner can make. This file holds its smallest version, then the same
+thing at scale.
 
 * A **view** says that two things differ. It is one partial way of seeing the
   context, and it always makes sense alone.
@@ -23,6 +24,12 @@ What is proved:
 * `threshold_with_both`: a work that may hold "both" only at certain chosen things can
   honour the whole context exactly when every odd loop passes through one of them.
   So the fewest "boths" needed is the fewest things whose removal leaves no odd loop.
+* `Separate.cost`: every conflict has to be paid for. With `d` odd loops that have no
+  things in common, the views a work breaks and the places it holds both add up to at
+  least `d`. So a consistent work breaks at least `d` views (`consistent_breaks`), and a
+  work that honours everything needs at least `d` "boths" (`needs_both`).
+* `scale`: however many broken views are forgiven, some context shuts out every
+  consistent work, while a work with enough "boths" honours all of it.
 * Small examples: a loop of three needs one "both" and one is enough
   (`triangle_needs_both`, `triangle_with_both`); a loop of four needs none
   (`square_consistent`).
@@ -34,9 +41,8 @@ classical logic. It does need to be able to tell whether two things are the same
 Calling everything "both" honours every view (`all_both_honours`). So honouring
 views is only something a great work would *need*, never enough to make it one.
 
-Not proved yet: the version at scale, where many separate odd loops force many broken
-views. This file is about
-finished works only. Nothing here learns, and nothing is connected to the network.
+This file is about finished works only. Nothing here learns, and nothing is connected
+to the network.
 -/
 
 /-- `v.Allows b`: something labelled `v` can be read as `b`. Both can be read either
@@ -482,3 +488,232 @@ theorem Context.square_consistent :
         | tail _ hv => cases hv with
           | head => exact ⟨false, .false, .true⟩
           | tail _ hv => cases hv
+
+/-! ## At scale: many separate odd loops -/
+
+/-- It can be checked whether a label can be read a given way. -/
+instance Tribool.decAllows : (v : Tribool) → (b : Bool) → Decidable (v.Allows b)
+  | .true, Bool.true => .isTrue .true
+  | .true, Bool.false => .isFalse (fun h => nomatch h)
+  | .false, Bool.true => .isFalse (fun h => nomatch h)
+  | .false, Bool.false => .isTrue .false
+  | .both, b => .isTrue (.both b)
+
+/-- It can be checked whether a work honours a view. -/
+instance Work.decHonours {α : Type} (w : Work α) (v : View α) : Decidable (w.Honours v) :=
+  if h₁ : (w v.left).Allows true ∧ (w v.right).Allows false then .isTrue ⟨true, h₁⟩
+  else if h₂ : (w v.left).Allows false ∧ (w v.right).Allows true then .isTrue ⟨false, h₂⟩
+  else .isFalse fun ⟨b, h⟩ => by
+    cases b
+    · exact h₂ h
+    · exact h₁ h
+
+/-- How many views a work breaks. -/
+def Work.broken {α : Type} (w : Work α) (C : Context α) : Nat :=
+  C.countP fun v => !decide (w.Honours v)
+
+/-- A work breaks nothing exactly when it honours everything. (Proved by hand, because
+the library's version of this fact uses classical logic.) -/
+theorem Work.broken_eq_zero {α : Type} {w : Work α} {C : Context α} :
+    w.broken C = 0 ↔ w.HonoursAll C := by
+  unfold Work.broken
+  induction C with
+  | nil => exact ⟨fun _ _ hv => (nomatch hv), fun _ => rfl⟩
+  | cons u C ih =>
+    rw [List.countP_cons]
+    by_cases hu : w.Honours u
+    · rw [decide_eq_true hu]
+      constructor
+      · intro h v hv
+        cases hv with
+        | head => exact hu
+        | tail _ hv => exact ih.mp h v hv
+      · exact fun h => ih.mpr fun v hv => h v (.tail _ hv)
+    · rw [decide_eq_false hu]
+      constructor
+      · exact fun h => Nat.noConfusion h
+      · exact fun h => absurd (h u (.head _)) hu
+
+/-- A work that doesn't honour everything breaks at least one view. -/
+theorem Work.broken_pos {α : Type} {w : Work α} {C : Context α}
+    (h : ¬ w.HonoursAll C) : 0 < w.broken C :=
+  Nat.pos_of_ne_zero fun h0 => h (Work.broken_eq_zero.mp h0)
+
+/-- One item can be taken out of a list, leaving every other item in place. (By hand,
+for the same reason.) -/
+theorem take_out {α : Type} {s : α} {S : List α} (hs : s ∈ S) :
+    ∃ T : List α, T.length + 1 = S.length ∧ ∀ x ∈ S, x ≠ s → x ∈ T := by
+  induction hs with
+  | head as =>
+    refine ⟨as, rfl, fun x hx hne => ?_⟩
+    cases hx with
+    | head => exact absurd rfl hne
+    | tail _ hx => exact hx
+  | @tail b as _ ih =>
+    obtain ⟨T, hT, hm⟩ := ih
+    refine ⟨b :: T, congrArg (· + 1) hT, fun x hx hne => ?_⟩
+    cases hx with
+    | head => exact .head _
+    | tail _ hx => exact .tail _ (hm x hx hne)
+
+/-- `C.Separate d`: the context contains `d` odd loops with no things in common. It
+may contain any other views as well, including views between the loops. -/
+inductive Context.Separate {α : Type} : Nat → Context α → Prop where
+  | none (C : Context α) : Context.Separate 0 C
+  | more {d : Nat} {C D E rest : Context α} :
+      D.OddLoop → Context.Separate d E →
+      (∀ u ∈ D, ∀ v ∈ E, u.left ≠ v.left ∧ u.left ≠ v.right ∧
+        u.right ≠ v.left ∧ u.right ≠ v.right) →
+      C.Perm (D ++ (E ++ rest)) → Context.Separate (d + 1) C
+
+/-- Within a context, a work holds both only at the listed things. -/
+def Work.BothWithin {α : Type} (w : Work α) (S : List α) (C : Context α) : Prop :=
+  ∀ v ∈ C, (w v.left = .both → v.left ∈ S) ∧ (w v.right = .both → v.right ∈ S)
+
+/-- An odd loop costs something: a "both" somewhere on it, or a broken view. -/
+theorem Context.OddLoop.cost {α : Type} {D : Context α} (hD : D.OddLoop) (w : Work α) :
+    (∃ v ∈ D, w v.left = .both ∨ w v.right = .both) ∨ 0 < w.broken D := by
+  by_cases h : ∃ v ∈ D, w v.left = .both ∨ w v.right = .both
+  · exact .inl h
+  · refine .inr (Work.broken_pos fun hw => Context.no_consistent_of_oddLoop hD
+      ⟨fun x => if w x = .both then .true else w x, ?_, ?_⟩)
+    · intro a
+      show (if w a = .both then Tribool.true else w a) ≠ .both
+      by_cases h : w a = .both
+      · rw [ite_eq_left h]; exact fun h => Tribool.noConfusion h
+      · rw [ite_eq_right h]; exact h
+    · intro v hv
+      obtain ⟨b, h₁, h₂⟩ := hw v hv
+      refine ⟨b, ?_, ?_⟩
+      · show (if w v.left = .both then Tribool.true else w v.left).Allows b
+        rw [ite_eq_right (fun e => h ⟨v, hv, .inl e⟩)]; exact h₁
+      · show (if w v.right = .both then Tribool.true else w v.right).Allows (!b)
+        rw [ite_eq_right (fun e => h ⟨v, hv, .inr e⟩)]; exact h₂
+
+/-- **Every conflict has to be paid for.** With `d` separate odd loops in the context,
+the views a work breaks and the places where it holds both add up to at least `d`. -/
+theorem Context.Separate.cost {α : Type} {d : Nat} {C : Context α}
+    (hC : C.Separate d) (w : Work α) :
+    ∀ S : List α, w.BothWithin S C → d ≤ w.broken C + S.length := by
+  induction hC with
+  | none _ => intro S _; exact Nat.zero_le _
+  | @more d C D E rest hD _ hsep hperm ih =>
+    intro S hS
+    have hb : w.broken C = w.broken D + (w.broken E + w.broken rest) := by
+      unfold Work.broken
+      rw [hperm.countP_eq, List.countP_append, List.countP_append]
+    have inD : ∀ v ∈ D, v ∈ C := fun v hv => hperm.mem_iff.mpr (List.mem_append_left _ hv)
+    have inE : ∀ v ∈ E, v ∈ C := fun v hv =>
+      hperm.mem_iff.mpr (List.mem_append_right _ (List.mem_append_left _ hv))
+    -- a "both" on this loop is no help to the other loops
+    have drop : ∀ s ∈ S, (∀ v ∈ E, v.left ≠ s ∧ v.right ≠ s) →
+        d + 1 ≤ w.broken C + S.length := by
+      intro s hs hne
+      obtain ⟨T, hT, hm⟩ := take_out hs
+      have h := ih T fun v hv =>
+        ⟨fun e => hm _ ((hS v (inE v hv)).1 e) (hne v hv).1,
+         fun e => hm _ ((hS v (inE v hv)).2 e) (hne v hv).2⟩
+      rw [hb]; omega
+    rcases hD.cost w with ⟨u, hu, h | h⟩ | h
+    · exact drop _ ((hS u (inD u hu)).1 h) fun v hv =>
+        ⟨(hsep u hu v hv).1.symm, (hsep u hu v hv).2.1.symm⟩
+    · exact drop _ ((hS u (inD u hu)).2 h) fun v hv =>
+        ⟨(hsep u hu v hv).2.2.1.symm, (hsep u hu v hv).2.2.2.symm⟩
+    · have h' := ih S fun v hv => hS v (inE v hv)
+      rw [hb]; omega
+
+/-- A consistent work breaks at least one view for every separate odd loop. -/
+theorem Context.Separate.consistent_breaks {α : Type} {d : Nat}
+    {C : Context α} (hC : C.Separate d) {w : Work α} (hw : w.Consistent) :
+    d ≤ w.broken C :=
+  hC.cost w [] fun _ _ => ⟨fun h => absurd h (hw _), fun h => absurd h (hw _)⟩
+
+/-- A work that honours everything holds both in at least as many places as there are
+separate odd loops. -/
+theorem Context.Separate.needs_both {α : Type} {d : Nat}
+    {C : Context α} (hC : C.Separate d) {w : Work α} (hw : w.HonoursAll C)
+    {S : List α} (hS : w.BothWithin S C) : d ≤ S.length := by
+  have h := hC.cost w S hS
+  rw [Work.broken_eq_zero.mpr hw, Nat.zero_add] at h
+  exact h
+
+/-- Triangle number `i`, on its own three things. -/
+def Context.triangleAt (i : Nat) : Context (Nat × Fin 3) :=
+  [⟨(i, 0), (i, 1)⟩, ⟨(i, 1), (i, 2)⟩, ⟨(i, 2), (i, 0)⟩]
+
+/-- `n` separate triangles. -/
+def Context.triangles : Nat → Context (Nat × Fin 3)
+  | 0 => []
+  | n + 1 => Context.triangleAt n ++ Context.triangles n
+
+/-- The things in triangle `i` all carry the number `i`. -/
+theorem Context.triangleAt_num {i : Nat} {v : View (Nat × Fin 3)}
+    (hv : v ∈ Context.triangleAt i) : v.left.1 = i ∧ v.right.1 = i := by
+  cases hv with
+  | head => exact ⟨rfl, rfl⟩
+  | tail _ hv => cases hv with
+    | head => exact ⟨rfl, rfl⟩
+    | tail _ hv => cases hv with
+      | head => exact ⟨rfl, rfl⟩
+      | tail _ hv => cases hv
+
+/-- Every view among the triangles belongs to one of them. -/
+theorem Context.mem_triangles {n : Nat} {v : View (Nat × Fin 3)}
+    (hv : v ∈ Context.triangles n) : ∃ i, i < n ∧ v ∈ Context.triangleAt i := by
+  induction n with
+  | zero => cases hv
+  | succ n ih =>
+    rcases List.mem_append.mp hv with h | h
+    · exact ⟨n, Nat.lt_succ_self n, h⟩
+    · obtain ⟨i, hi, h⟩ := ih h
+      exact ⟨i, Nat.lt_succ_of_lt hi, h⟩
+
+/-- The triangles really are separate odd loops. -/
+theorem Context.triangles_separate (n : Nat) : (Context.triangles n).Separate n := by
+  induction n with
+  | zero => exact .none _
+  | succ n ih =>
+    refine .more (D := Context.triangleAt n) (E := Context.triangles n) (rest := []) ?_ ih ?_ ?_
+    · exact ⟨(n, 0), 1, .step (b := (n, 1)) (.inl (.head _))
+        (.step (b := (n, 2)) (.inl (.tail _ (.head _)))
+          (.step (b := (n, 0)) (.inl (.tail _ (.tail _ (.head _)))) (.nil _)))⟩
+    · intro u hu v hv
+      obtain ⟨i, hi, hv⟩ := Context.mem_triangles hv
+      obtain ⟨ul, ur⟩ := Context.triangleAt_num hu
+      obtain ⟨vl, vr⟩ := Context.triangleAt_num hv
+      have key : ∀ x y : Nat × Fin 3, x.1 = n → y.1 = i → x ≠ y := by
+        intro x y hx hy e
+        subst e
+        exact Nat.ne_of_lt hi (hy.symm.trans hx)
+      exact ⟨key _ _ ul vl, key _ _ ul vr, key _ _ ur vl, key _ _ ur vr⟩
+    · rw [List.append_nil]; exact .refl _
+
+/-- **The threshold at scale.** However many broken views `b` are forgiven, there is a
+context where every consistent work breaks more than that, while a work that holds
+both in `b + 1` places honours everything. -/
+theorem Context.scale (b : Nat) : ∃ C : Context (Nat × Fin 3),
+    (∀ w : Work (Nat × Fin 3), w.Consistent → b < w.broken C) ∧
+    ∃ (w : Work (Nat × Fin 3)) (S : List (Nat × Fin 3)),
+      S.length = b + 1 ∧ w.BothWithin S C ∧ w.HonoursAll C := by
+  refine ⟨Context.triangles (b + 1),
+    fun w hw => (Context.triangles_separate (b + 1)).consistent_breaks hw,
+    fun x => Work.triangle x.2, (List.range (b + 1)).map fun i => (i, 0), ?_, ?_, ?_⟩
+  · rw [List.length_map, List.length_range]
+  · intro v hv
+    obtain ⟨i, hi, hv⟩ := Context.mem_triangles hv
+    obtain ⟨hl, hr⟩ := Context.triangleAt_num hv
+    have key : ∀ x : Nat × Fin 3, x.1 = i → Work.triangle x.2 = .both →
+        x ∈ (List.range (b + 1)).map fun i => ((i, 0) : Nat × Fin 3) := by
+      intro x hx h
+      have h0 := Context.triangle_with_both.2 x.2 h
+      exact List.mem_map.mpr ⟨i, List.mem_range.mpr hi, Prod.ext hx.symm h0.symm⟩
+    exact ⟨key _ hl, key _ hr⟩
+  · intro v hv
+    obtain ⟨i, _, hv⟩ := Context.mem_triangles hv
+    cases hv with
+    | head => exact ⟨false, .both _, .true⟩
+    | tail _ hv => cases hv with
+      | head => exact ⟨true, .true, .false⟩
+      | tail _ hv => cases hv with
+        | head => exact ⟨false, .false, .both _⟩
+        | tail _ hv => cases hv

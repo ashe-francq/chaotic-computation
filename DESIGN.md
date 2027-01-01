@@ -63,11 +63,18 @@ What the claim is not:
   exactly when every odd loop passes through one of them (`Context.threshold_with_both`). The
   proof builds the work one view at a time, so it needs no classical logic.
 
-**Step two (a proposal; not proved yet).** The same threshold at scale. If the context has `d` odd loops
-with no things in common, every consistent work breaks at least `d` views, and any work that
-honours everything needs at least `d` "boths". So if a masterpiece may break at most `b`
-views, consistent works are shut out once `d` is more than `b`, and the contradictions needed
-grow with the context.
+**Step two (proved, in `Threshold.lean`).** The same threshold at scale. Every conflict has to
+be paid for: if the context has `d` odd loops with no things in common, the views a work breaks
+and the places it holds both add up to at least `d` (`Context.Separate.cost`). So:
+
+- a consistent work breaks at least `d` views;
+- a work that honours everything needs at least `d` "boths", so the contradictions needed grow
+  with the context;
+- if a masterpiece may break at most `b` views, consistent works are shut out once `d` is more
+  than `b`. For every `b` there is such a context, and a work with `b + 1` "boths" honours all of
+  it (`Context.scale`).
+
+This says what such a work *requires*, not what makes a work great.
 
 Still open: what makes a "both" earn its place; richer views than "these two differ"; the
 learning part, where views arrive one at a time; and **time**. A work answers to a tradition
@@ -99,7 +106,8 @@ it used, and runs `lake build`. Zips are ignored by git.
   written until an engine interprets them.
 - `Golem/Read.lean` and `Main.lean` — the reader and the `golem` command:
   `just read examples/core/rivalry.golem`.
-- `Threshold.lean` — step one of the main goal: views, works, and the threshold at odd loops. Not connected to the network yet.
+- `Threshold.lean` — step one of the main goal: views, works, and the threshold at odd loops,
+  one and many. Not connected to the network yet.
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 
