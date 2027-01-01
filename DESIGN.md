@@ -27,6 +27,48 @@ are outside what its starting point could derive, and that are valued by an
 external judge, which a learner forced to stay consistent could not produce in
 the same time.
 
+## The main goal: a threshold theorem
+
+**The claim to prove:** below some amount of conflicting context, a consistent learner does
+as well as an inconsistent one. Above it, there are works a consistent learner can't make and
+an inconsistent one can.
+
+The guiding picture is a computational learner making a **masterpiece**: a work answerable to
+a large body of prior work and knowledge that disagrees with itself, holding that tension
+together. Malevich's *White on White* is the example: its history, context and situation are
+part of what makes it what it is.
+
+What the claim is not:
+
+- **Not "inconsistent is better at everything".** On problems with one right answer, a
+  consistent learner should do as well.
+- **Not novelty.** A random mess is novel. What counts is how much conflicting context a work
+  takes up and stays faithful to.
+- **Not "as few contradictions as possible".** Contradiction is where the height comes from,
+  not a cost to minimise. Each one still has to answer to something in the context, because
+  calling everything "both" says nothing.
+
+**Step one (a proposal; nothing proved in Lean yet).** The smallest version of the threshold:
+
+- The context is a set of **partial views**. Each makes sense alone, but they may not all fit
+  together, like the corners of a Penrose triangle. The simplest view says "these two things
+  differ".
+- A **work** gives each thing true, false or both. A consistent work never uses both. A work
+  **honours** "these two differ" if one can be read as true while the other is read as false.
+- **The threshold is an odd loop**: an odd number of things in a ring, each differing from the
+  next. Without one, a consistent work can honour every view. With one, it always breaks at
+  least one view, and a single well-placed "both" repairs that loop.
+
+**Step two (also a proposal).** The same threshold at scale. If the context has `d` odd loops
+with no things in common, every consistent work breaks at least `d` views, and any work that
+honours everything needs at least `d` "boths". So if a masterpiece may break at most `b`
+views, consistent works are shut out once `d` is more than `b`, and the contradictions needed
+grow with the context.
+
+Still open: what makes a "both" earn its place; richer views than "these two differ"; the
+learning part, where views arrive one at a time; and **time**. A work answers to a tradition
+that is still unfolding, which may shape what the `.golem` language needs.
+
 ## Updating from a zip
 
 Only needed when an update arrives as a zip from a Claude chat; working in the repo
@@ -314,3 +356,19 @@ Two choices keep it that way:
 - Heinrich Wansing, *The Logic of Information Structures* (1993): constructive,
   paraconsistent negation in substructural logics.
 - J. Michael Dunn's work on negation as incompatibility.
+
+Closest to the main goal (from a short search on 1 January 2027, so not proof of novelty):
+
+- Rolf Wiehagen and Thomas Zeugmann, "Ignoring Data May be the Only Way to Learn Efficiently"
+  (1994): a learning problem that no consistent learner solves in polynomial time unless
+  P = NP, though an inconsistent one does. There, "inconsistent" means a guess that doesn't fit
+  the data seen. The data never conflicts, and there is one right answer.
+- Samson Abramsky, "Contextuality: At the Borders of Paradox" (arXiv 2011.04899): data that is
+  locally consistent but globally inconsistent, impossible figures, and paraconsistent logic.
+- Bruce Reed, Kaleigh Smith and Adrian Vetta, "Finding Odd Cycle Transversals" (2004): finding
+  the fewest things to remove so that no odd loop is left is manageable when that number is
+  small. In step one, it is the fewest "boths" that honour every view.
+- Jon Kleinberg, Charlotte Peale and Omer Reingold, "Mistake-Bounded Language Generation"
+  (arXiv 2605.10809, 2026): counting mistakes when many outputs are valid.
+- Not read yet: Juan Agudelo and Walter Carnielli on paraconsistent Turing machines
+  (arXiv quant-ph/0607100), reported to claim exponential speedups.
