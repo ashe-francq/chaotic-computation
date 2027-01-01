@@ -102,15 +102,42 @@ thing if following views from it leads back to its own opposite, like a small li
   (`consistent_right_iff`);
 - calling everything "both" is wrong as soon as one thing has no conflict (`all_both_wrong`).
 
-Two limits to be honest about. A conflict spreads to everything linked to it, so "both" is earned
-anywhere in a tangle; how *many* are needed is a separate question. And no consistent work could do
-better than the consistent learner in hindsight: the gap comes from what a learner may *say*. That is
-the point of the theorem, not a flaw in it, but it should be said plainly.
+**How many are needed (proved, in `Need.lean`).** A conflict spreads to everything linked to it, so
+"earned" alone lets a learner say both more often than it has to. `Context.need` closes that gap: it
+is the fewest things that must be both for a work to honour the context, and so it is the project's
+**k**. A work is **exact** if it honours everything with no more than that.
 
-Still open: how many more things a learner must hold because it can't see ahead; when a "both" is
-a good move; richer views than "these two differ"; a bounded learner; and connecting this to the
-executor and to `.golem` programs. A work answers to a tradition that is still unfolding, and that
-may shape what the language needs.
+- Every context has an exact work, and no work that honours everything gets by with fewer
+  (`exact_exists`, `need_le`). If no "both" is wasted, every one is earned (`Exact.right`).
+- The need is zero exactly when there is no odd loop (`need_eq_zero`). It never falls as views
+  arrive, rises by at most one per view (`need_grows`, `need_step`), and has no upper limit
+  (`need_unbounded`).
+- Some learner is exact at every moment of every history (`exactly_as_needed`). It may let go of a
+  "both" when a better choice turns up; the holding learner never does.
+
+To be said plainly: no consistent work could do better than the consistent learner in hindsight. The
+gap comes from what a learner may *say*. That is the point of the theorem, not a flaw in it.
+
+**Open questions**
+
+1. **The size and shape of an inconsistency.** So far every view says "these two things differ". That
+   is the simplest case, and literally a linear one: each view is an equation between two true-or-false
+   values. An inconsistency is then always an odd loop, and its size is the loop's length. Any part
+   of the loop makes sense on its own; only the whole doesn't. What happens with richer views?
+   - Views about three or more things at once, such as "these three are not all the same". There an
+     inconsistency need not be a loop, and even telling whether a consistent work exists becomes
+     NP-complete (it is a case of Schaefer's dichotomy theorem). So the *kind* of view may be a second
+     threshold, in compute rather than in what can be said.
+   - More than two possible answers, and inconsistent geometry, where views are about space.
+   - The guess to test: how much "both" a work needs is set by the size and shape of the smallest
+     inconsistencies in its context. *White on White* would sit far up that scale.
+2. **The price of never letting go.** How many more things must a learner hold if it can't see ahead
+   and keeps every "both"? In one example it is 2 against 1 (`held_more_than_needed`). A short search
+   found no known answer for this exact problem.
+3. **When is a "both" a good move**, beyond being needed?
+4. **Time and the machine.** Connecting this to the executor and to `.golem` programs, with a learner
+   that has limited memory and time. A work answers to a tradition that is still unfolding, and that
+   may shape what the language needs.
 
 ## Updating from a zip
 
@@ -143,6 +170,7 @@ it used, and runs `lake build`. Zips are ignored by git.
 - `Learner.lean` — step three: learners that see views one at a time. Not connected to the network
   yet.
 - `Necessity.lean` — when "both" is a mistake and when it is unavoidable.
+- `Need.lean` — the fewest "boths" a context needs (k).
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 

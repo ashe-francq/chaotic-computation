@@ -158,12 +158,16 @@ def Context.held {α : Type} [DecidableEq α] : Context α → α → Bool
     | some _ => Context.held C
     | none => fun x => if x = v.right then true else Context.held C x
 
-/-- The holding learner: both where it holds both, and a consistent reading elsewhere. -/
-def Learner.holding (α : Type) [DecidableEq α] : Learner α := fun C x =>
-  if Context.held C x = true then .both else
-    match Context.solve (Context.without C (Context.held C)) with
+/-- The work that holds both at the chosen things, with a consistent reading elsewhere. -/
+def Context.workWith {α : Type} [DecidableEq α] (C : Context α) (S : α → Bool) : Work α :=
+  fun x => if S x = true then .both else
+    match Context.solve (Context.without C S) with
     | some g => .ofBool (g.read x)
     | none => .true
+
+/-- The holding learner: both where it holds both, and a consistent reading elsewhere. -/
+def Learner.holding (α : Type) [DecidableEq α] : Learner α := fun C =>
+  Context.workWith C (Context.held C)
 
 /-- What is held is held for good. -/
 theorem Context.held_kept {α : Type} [DecidableEq α] (v : View α) (C : Context α) {x : α}
@@ -212,35 +216,40 @@ theorem Context.held_enough {α : Type} [DecidableEq α] (C : Context α) :
       | head => exact absurd rfl (drop _ hr).1
       | tail _ hu => exact Context.mem_without.mpr ⟨hu, (drop _ hl).2, (drop _ hr).2⟩
 
-/-- At every moment, the holding learner's work honours everything seen so far. -/
-theorem Learner.holding_honours {α : Type} [DecidableEq α] (C : Context α) :
-    (Learner.holding α C).HonoursAll C := by
-  cases hs : Context.solve (Context.without C (Context.held C)) with
-  | none => exact absurd ((Context.solve_spec _).2 hs) (Context.held_enough C)
+/-- If every odd loop touches a chosen thing, holding both there honours everything. -/
+theorem Context.workWith_honours {α : Type} [DecidableEq α] {C : Context α} {S : α → Bool}
+    (hS : ¬ (Context.without C S).OddLoop) : (Context.workWith C S).HonoursAll C := by
+  cases hs : Context.solve (Context.without C (S)) with
+  | none => exact absurd ((Context.solve_spec _).2 hs) hS
   | some g =>
     have hf := (Context.solve_spec _).1 g hs
-    have e : ∀ x, Learner.holding α C x =
-        if Context.held C x = true then .both else .ofBool (g.read x) := by
-      intro x; unfold Learner.holding; rw [hs]
+    have e : ∀ x, Context.workWith C S x =
+        if S x = true then .both else .ofBool (g.read x) := by
+      intro x; unfold Context.workWith; rw [hs]
     intro v hv
-    show ∃ b : Bool, (Learner.holding α C v.left).Allows b ∧
-      (Learner.holding α C v.right).Allows (!b)
+    show ∃ b : Bool, (Context.workWith C S v.left).Allows b ∧
+      (Context.workWith C S v.right).Allows (!b)
     rw [e, e]
-    by_cases hl : Context.held C v.left = true
+    by_cases hl : S v.left = true
     · rw [ite_eq_left hl]
-      by_cases hr : Context.held C v.right = true
+      by_cases hr : S v.right = true
       · rw [ite_eq_left hr]; exact ⟨true, .both _, .both _⟩
       · rw [ite_eq_right hr]
         refine ⟨!g.read v.right, .both _, ?_⟩
         rw [Bool.not_not]; exact Tribool.ofBool_allows _
     · rw [ite_eq_right hl]
       refine ⟨g.read v.left, Tribool.ofBool_allows _, ?_⟩
-      by_cases hr : Context.held C v.right = true
+      by_cases hr : S v.right = true
       · rw [ite_eq_left hr]; exact .both _
       · rw [ite_eq_right hr]
         rw [← hf.opposite v (Context.mem_without.mpr
           ⟨hv, Bool.eq_false_iff.mpr hl, Bool.eq_false_iff.mpr hr⟩)]
         exact Tribool.ofBool_allows _
+
+/-- At every moment, the holding learner's work honours everything seen so far. -/
+theorem Learner.holding_honours {α : Type} [DecidableEq α] (C : Context α) :
+    (Learner.holding α C).HonoursAll C :=
+  Context.workWith_honours (Context.held_enough C)
 
 /-- **The holding learner never fails**, on any history. -/
 theorem Learner.holding_never_fails {α : Type} [DecidableEq α] (C : Context α) :
@@ -286,7 +295,7 @@ theorem Context.held_none {α : Type} [DecidableEq α] {C : Context α}
 theorem Learner.holding_consistent {α : Type} [DecidableEq α] {C : Context α}
     (hC : ¬ C.OddLoop) : (Learner.holding α C).Consistent := by
   intro x
-  unfold Learner.holding
+  unfold Learner.holding Context.workWith
   rw [Context.held_none hC x]
   show (match Context.solve (Context.without C (Context.held C)) with
     | some g => Tribool.ofBool (g.read x)

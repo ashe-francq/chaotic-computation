@@ -197,7 +197,7 @@ theorem Learner.holding_right {α : Type} [DecidableEq α] (C : Context α) :
   cases hh : Context.held C x with
   | true => rfl
   | false =>
-    unfold Learner.holding at hx
+    unfold Learner.holding Context.workWith at hx
     rw [hh] at hx
     have hx : (match Context.solve (Context.without C (Context.held C)) with
       | some g => Tribool.ofBool (g.read x)
