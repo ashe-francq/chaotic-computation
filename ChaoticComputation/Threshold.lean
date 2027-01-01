@@ -216,37 +216,64 @@ theorem Context.Fits.flips {α : Type} {C : Context α} {read : α → Bool} {gr
     · have e : read a = !read b := h.opposite _ hv
       rw [e]; cases read b <;> rfl
 
-/-- Every context either has an odd loop or has a reading that fits. The proof is a
-method: add the views one at a time. A view inside one group either already fits or
-closes an odd loop. A view between two groups joins them, turning one group's
-readings over if they clash. -/
-theorem Context.oddLoop_or_fits {α : Type} [DecidableEq α] (C : Context α) :
-    C.OddLoop ∨ ∃ read group, C.Fits read group := by
+/-- A reading of every thing, and which group of linked things each belongs to. -/
+structure Groups (α : Type) where
+  read : α → Bool
+  group : α → α
+
+/-- Take in one more view. Inside one group it either already fits or can't be made to
+(`none`). Between two groups it joins them, turning one group's readings over if they
+clash. -/
+def Groups.add {α : Type} [DecidableEq α] (g : Groups α) (v : View α) : Option (Groups α) :=
+  if g.group v.left = g.group v.right then
+    if g.read v.right = !g.read v.left then some g else none
+  else some
+    { read := fun x => if g.group x = g.group v.left then
+        (if g.read v.right = g.read v.left then !g.read x else g.read x) else g.read x
+      group := fun x => if g.group x = g.group v.left then g.group v.right else g.group x }
+
+/-- Look for a consistent reading of a whole context, one view at a time. -/
+def Context.solve {α : Type} [DecidableEq α] : Context α → Option (Groups α)
+  | [] => some ⟨fun _ => true, id⟩
+  | v :: C => match Context.solve C with
+    | none => none
+    | some g => g.add v
+
+/-- The method works: what it finds fits, and it only gives up when there is an odd
+loop. -/
+theorem Context.solve_spec {α : Type} [DecidableEq α] (C : Context α) :
+    (∀ g, C.solve = some g → C.Fits g.read g.group) ∧ (C.solve = none → C.OddLoop) := by
   induction C with
   | nil =>
-    refine .inr ⟨fun _ => true, id, ?_, ?_, ?_⟩
-    · intro v hv; cases hv
-    · intro v hv; cases hv
-    · intro x y h
-      have h : x = y := h
-      subst h; exact ⟨0, .nil _⟩
+    refine ⟨fun g hg => ?_, fun h => nomatch h⟩
+    cases hg
+    refine ⟨fun v hv => (nomatch hv), fun v hv => (nomatch hv), fun x y h => ?_⟩
+    have h : x = y := h
+    subst h; exact ⟨0, .nil _⟩
   | cons v C ih =>
     have up : ∀ u ∈ C, u ∈ v :: C := fun _ hu => .tail _ hu
-    rcases ih with ⟨a, n, hc⟩ | ⟨read, group, hf⟩
-    · exact .inl ⟨a, n, hc.mono up⟩
+    cases h : Context.solve C with
+    | none =>
+      refine ⟨fun g hg => ?_, fun _ => ?_⟩
+      · simp only [Context.solve, h] at hg; exact nomatch hg
+      · obtain ⟨a, n, hc⟩ := ih.2 h
+        exact ⟨a, n, hc.mono up⟩
+    | some g =>
+    have hf := ih.1 g h
+    obtain ⟨read, group⟩ := g
     obtain ⟨a, b⟩ := v
+    have hf : Context.Fits C read group := hf
     by_cases hg : group a = group b
-    · obtain ⟨n, hn⟩ := hf.linked a b hg
-      obtain ⟨m, hm | hm⟩ := even_or_odd n
-      · subst hm
-        exact .inl ⟨b, m, .step (.inr (.head _)) (hn.mono up)⟩
-      · subst hm
-        refine .inr ⟨read, group, ?_, ?_, ?_⟩
+    · by_cases hr : read b = !read a
+      · have e : Context.solve (⟨a, b⟩ :: C) = some ⟨read, group⟩ := by
+          simp only [Context.solve, h, Groups.add, hg, hr, ite_true]
+        refine ⟨fun g hg' => ?_, fun h' => by rw [e] at h'; exact nomatch h'⟩
+        rw [e] at hg'
+        cases hg'
+        refine ⟨?_, ?_, ?_⟩
         · intro u hu
           cases hu with
-          | head =>
-            have e : read b = _root_.flips (2 * m) (!read a) := hf.flips hn
-            rw [flips_even] at e; exact e
+          | head => exact hr
           | tail _ hu => exact hf.opposite u hu
         · intro u hu
           cases hu with
@@ -255,6 +282,17 @@ theorem Context.oddLoop_or_fits {α : Type} [DecidableEq α] (C : Context α) :
         · intro x y h
           obtain ⟨k, hk⟩ := hf.linked x y h
           exact ⟨k, hk.mono up⟩
+      · have e : Context.solve (⟨a, b⟩ :: C) = none := by
+          simp only [Context.solve, h, Groups.add, hg, hr, ite_true, ite_false]
+        refine ⟨fun g hg' => by rw [e] at hg'; exact (nomatch hg'), fun _ => ?_⟩
+        obtain ⟨n, hn⟩ := hf.linked a b hg
+        obtain ⟨m, hm | hm⟩ := even_or_odd n
+        · subst hm
+          exact ⟨b, m, .step (.inr (.head _)) (hn.mono up)⟩
+        · subst hm
+          have e : read b = _root_.flips (2 * m) (!read a) := hf.flips hn
+          rw [flips_even] at e
+          exact absurd e hr
     · have lift : ∀ x y, group x = group y → ∃ n, Context.Chain (⟨a, b⟩ :: C) n x y := by
         intro x y h
         obtain ⟨k, hk⟩ := hf.linked x y h
@@ -265,9 +303,14 @@ theorem Context.oddLoop_or_fits {α : Type} [DecidableEq α] (C : Context α) :
         obtain ⟨_, h₁⟩ := lift x a hx
         obtain ⟨_, h₂⟩ := lift b y hy
         exact h₁.append (.step (.inl (.head _)) h₂)
-      refine .inr ⟨fun x => if group x = group a then
+      have e : Context.solve (⟨a, b⟩ :: C) = some ⟨fun x => if group x = group a then
           (if read b = read a then !read x else read x) else read x,
-        fun x => if group x = group a then group b else group x, ?_, ?_, ?_⟩
+          fun x => if group x = group a then group b else group x⟩ := by
+        simp only [Context.solve, h, Groups.add, hg, ite_false]
+      refine ⟨fun g hg' => ?_, fun h' => by rw [e] at h'; exact nomatch h'⟩
+      rw [e] at hg'
+      cases hg'
+      refine ⟨?_, ?_, ?_⟩
       · intro u hu
         cases hu with
         | head =>
@@ -314,6 +357,13 @@ theorem Context.oddLoop_or_fits {α : Type} [DecidableEq α] (C : Context α) :
             exact hk.back
           · rw [ite_eq_right hx, ite_eq_right hy] at h
             exact lift x y h
+
+/-- Every context either has an odd loop or has a reading that fits. -/
+theorem Context.oddLoop_or_fits {α : Type} [DecidableEq α] (C : Context α) :
+    C.OddLoop ∨ ∃ read group, C.Fits read group := by
+  cases h : C.solve with
+  | none => exact .inl (C.solve_spec.2 h)
+  | some g => exact .inr ⟨g.read, g.group, C.solve_spec.1 g h⟩
 
 /-- The label for a definite reading. -/
 def Tribool.ofBool : Bool → Tribool

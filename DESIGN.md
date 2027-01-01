@@ -76,9 +76,29 @@ and the places it holds both add up to at least `d` (`Context.Separate.cost`). S
 
 This says what such a work *requires*, not what makes a work great.
 
-Still open: what makes a "both" earn its place; richer views than "these two differ"; the
-learning part, where views arrive one at a time; and **time**. A work answers to a tradition
-that is still unfolding, which may shape what the `.golem` language needs.
+**Step three (first version proved, in `Learner.lean`).** Learning online. Views arrive one at a
+time; the learner answers with a work after each, without seeing ahead. It fails at a moment if
+its work then doesn't honour everything seen so far.
+
+- **The rule for "both":** the learner makes something "both" only when forced, meaning no work
+  holding both only where it already does could honour everything seen. Once held, it is kept.
+- **The online threshold:** some consistent learner gets through a history without failing exactly
+  when the history has no odd loop (`Learner.online_threshold`).
+- **No recovery:** once an odd loop has been seen, a consistent learner fails then and at every
+  later moment, however it revises and however much it remembers or computes (`never_recovers`).
+- **Holding works:** the learner that follows the rule never fails (`holding_never_fails`), and with
+  no odd loop it never says both (`holding_consistent`).
+- **Not seeing ahead has a price:** it may hold more than it needed to (`held_more_than_needed`).
+
+Two limits to be honest about. A learner that calls everything "both" never fails either, so the
+number of things held has to count as well. And no consistent work could do better than the
+consistent learner in hindsight, so the gap comes from what a learner may *say*, not from learning
+better from the same options.
+
+Still open: how many more things a learner must hold because it can't see ahead; when a "both" is
+a good move; richer views than "these two differ"; a bounded learner; and connecting this to the
+executor and to `.golem` programs. A work answers to a tradition that is still unfolding, and that
+may shape what the language needs.
 
 ## Updating from a zip
 
@@ -108,6 +128,8 @@ it used, and runs `lake build`. Zips are ignored by git.
   `just read examples/core/rivalry.golem`.
 - `Threshold.lean` — step one of the main goal: views, works, and the threshold at odd loops,
   one and many. Not connected to the network yet.
+- `Learner.lean` — step three: learners that see views one at a time. Not connected to the network
+  yet.
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 
