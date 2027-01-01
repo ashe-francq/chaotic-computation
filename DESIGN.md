@@ -48,7 +48,7 @@ What the claim is not:
   not a cost to minimise. Each one still has to answer to something in the context, because
   calling everything "both" says nothing.
 
-**Step one (a proposal; nothing proved in Lean yet).** The smallest version of the threshold:
+**Step one (a proposal; half proved, in `Threshold.lean`).** The smallest version of the threshold:
 
 - The context is a set of **partial views**. Each makes sense alone, but they may not all fit
   together, like the corners of a Penrose triangle. The simplest view says "these two things
@@ -58,6 +58,10 @@ What the claim is not:
 - **The threshold is an odd loop**: an odd number of things in a ring, each differing from the
   next. Without one, a consistent work can honour every view. With one, it always breaks at
   least one view, and a single well-placed "both" repairs that loop.
+- **Proved:** no consistent work honours a context with an odd loop
+  (`no_consistent_of_oddLoop`), and one "both" is enough for a loop of three
+  (`triangle_with_both`). **Not yet:** that without an odd loop a consistent work always
+  exists, and that one "both" repairs an odd loop of any length.
 
 **Step two (also a proposal).** The same threshold at scale. If the context has `d` odd loops
 with no things in common, every consistent work breaks at least `d` views, and any work that
@@ -95,6 +99,8 @@ it used, and runs `lake build`. Zips are ignored by git.
   written until an engine interprets them.
 - `Golem/Read.lean` and `Main.lean` — the reader and the `golem` command:
   `just read examples/core/rivalry.golem`.
+- `Threshold.lean` — step one of the main goal: views, works, and why odd loops shut out
+  consistent works. Not connected to the network yet.
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 
