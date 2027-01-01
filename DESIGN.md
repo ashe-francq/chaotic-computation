@@ -90,10 +90,22 @@ its work then doesn't honour everything seen so far.
   no odd loop it never says both (`holding_consistent`).
 - **Not seeing ahead has a price:** it may hold more than it needed to (`held_more_than_needed`).
 
-Two limits to be honest about. A learner that calls everything "both" never fails either, so the
-number of things held has to count as well. And no consistent work could do better than the
-consistent learner in hindsight, so the gap comes from what a learner may *say*, not from learning
-better from the same options.
+**Both is necessary (proved, in `Necessity.lean`).** A needless "both" is a mistake too: a learner
+that can say both still has to give a single answer wherever one will do. A "both" is **earned** at a
+thing if following views from it leads back to its own opposite, like a small liar. A work is
+**right** if it honours every view and every "both" in it is earned. Then:
+
+- every context has a right work (`Context.right_exists`);
+- **any** learner that is right at every moment says both somewhere exactly when it has seen an odd
+  loop: not before, and always from then on (`both_is_necessary`);
+- a consistent learner can be right throughout exactly when there is no odd loop
+  (`consistent_right_iff`);
+- calling everything "both" is wrong as soon as one thing has no conflict (`all_both_wrong`).
+
+Two limits to be honest about. A conflict spreads to everything linked to it, so "both" is earned
+anywhere in a tangle; how *many* are needed is a separate question. And no consistent work could do
+better than the consistent learner in hindsight: the gap comes from what a learner may *say*. That is
+the point of the theorem, not a flaw in it, but it should be said plainly.
 
 Still open: how many more things a learner must hold because it can't see ahead; when a "both" is
 a good move; richer views than "these two differ"; a bounded learner; and connecting this to the
@@ -130,6 +142,7 @@ it used, and runs `lake build`. Zips are ignored by git.
   one and many. Not connected to the network yet.
 - `Learner.lean` — step three: learners that see views one at a time. Not connected to the network
   yet.
+- `Necessity.lean` — when "both" is a mistake and when it is unavoidable.
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 
