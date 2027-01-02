@@ -1,0 +1,306 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{lmodern,microtype,mathtools,amssymb,amsthm,booktabs,tikz}
+\usepackage[numbers]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise]{cleveref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\both}{\{0,1\}}
+\newcommand{\amb}{B}            % things labelled both
+\newcommand{\viol}{\operatorname{viol}}
+\newcommand{\oct}{\operatorname{oct}}
+\newcommand{\fail}{\operatorname{fail}}
+\newcommand{\lean}[1]{\texttt{\small #1}}
+
+\title{When Is a Contradiction Necessary?\\
+  \large A threshold between consistent and contradiction-tolerant online learners}
+\author{Ashe Francq}
+\date{Draft, \today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We compare two kinds of online learner on a stream of pairwise constraints
+``$x$ and $x'$ have different labels''. A \emph{consistent} learner must give every
+instance one label, $0$ or $1$. A \emph{tolerant} learner may also answer $\both$,
+but an unnecessary $\both$ counts as an error. We show that the two are separated by a
+sharp threshold: a consistent learner can be correct throughout exactly when the
+constraints seen contain no odd cycle, and \emph{every} learner that is always correct
+must answer $\both$ somewhere from the first odd cycle onwards, and never before.
+The number of contradictions needed is the odd cycle transversal number of the constraint
+graph. It grows by at most one per round and is unbounded. The graph theory underneath is
+classical; what we propose is the learning model and its reading. All numbered results
+are formalised in Lean~4.
+\end{abstract}
+
+\section{Premise}
+
+Learning theory usually assumes that a correct answer is a single label. Many bodies of
+knowledge are not like that: each part is coherent, but the parts do not fit together.
+Creative work is the motivating case. A painting such as Malevich's \emph{White on White}
+answers to a tradition that disagrees with itself, and resolving the disagreement would
+lose what the work is about. The question here is a small, precise version of that idea:
+
+\begin{quote}
+  When does a learner \emph{have} to output a contradiction in order to be correct?
+\end{quote}
+
+We do not claim that tolerating contradiction is better in general. When the constraints
+can be satisfied consistently, the tolerant learner gains nothing, and a needless
+contradiction is an error. We also do not claim to define good creative work; the results
+concern only what some contexts require.
+
+\section{The logic}\label{sec:logic}
+
+We use the three truth values of Priest's Logic of Paradox (LP) \citep{priest1979}: true,
+false, and both. It is convenient to write them as the non-empty sets of classical labels
+\[
+  \{1\}\ \text{(true)},\qquad \{0\}\ \text{(false)},\qquad \both\ \text{(both)}.
+\]
+There is deliberately no fourth value $\emptyset$ for ``neither''. Two points matter here.
+
+\begin{itemize}
+  \item \textbf{Compounds are evaluated pointwise.} A compound can be read as true if
+    \emph{some} choice of classical labels for its parts makes it true. In particular, for
+    $A,A'\in\{\{0\},\{1\},\both\}$, the statement ``$A$ and $A'$ differ'' is at least true
+    iff there is $y\in\{0,1\}$ with $y\in A$ and $1-y\in A'$.
+  \item \textbf{Contradictions stay local.} Classically, one contradiction entails
+    everything. Here, labelling $x$ with $\both$ says nothing about an unrelated $x'$. This
+    is what makes it meaningful to ask \emph{where} contradictions are needed and
+    \emph{how many}.
+\end{itemize}
+
+\noindent
+The proofs about this logic are themselves ordinary mathematics, and in fact constructive.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[v/.style={circle,draw,minimum size=9mm,inner sep=0pt,font=\small},
+      every edge quotes/.style={auto}]
+    \begin{scope}
+      \node[v] (a) at (90:1.25) {$1$}; \node[v] (b) at (210:1.25) {$0$};
+      \node[v] (c) at (330:1.25) {$0$};
+      \draw (a)--(b) (a)--(c); \draw[dashed,thick] (b)--(c);
+      \node[font=\small] at (0,-1.55) {consistent: one violation};
+    \end{scope}
+    \begin{scope}[xshift=6cm]
+      \node[v,fill=black!10] (a) at (90:1.25) {$0,1$}; \node[v] (b) at (210:1.25) {$1$};
+      \node[v] (c) at (330:1.25) {$0$};
+      \draw (a)--(b) (a)--(c) (b)--(c);
+      \node[font=\small] at (0,-1.55) {tolerant: all satisfied};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{The smallest context that needs a contradiction. Edges mean ``different
+    labels''; the dashed edge is violated.}
+  \label{fig:triangle}
+\end{figure}
+
+\section{Model}\label{sec:model}
+
+Let $\X$ be a set of instances with decidable equality. At each round $t=1,2,\dots$ the
+learner receives a constraint $e_t=\{x_t,x'_t\}$, read as ``$x_t$ and $x'_t$ have different
+labels'', and then outputs a labelling
+\[
+  H_t:\X\to\bigl\{\{0\},\{1\},\both\bigr\}.
+\]
+$H_t$ may depend on all of $e_1,\dots,e_t$, and may be revised arbitrarily between rounds.
+Let $G_t$ be the graph on $\X$ with edges $e_1,\dots,e_t$. Repeated edges and loops are
+allowed.
+
+\begin{definition}\label{def:model}
+Let $H$ be a labelling and $G$ a constraint graph.
+\begin{enumerate}
+  \item $H$ \emph{satisfies} $\{x,x'\}$ if $y\in H(x)$ and $1-y\in H(x')$ for some
+    $y\in\{0,1\}$. It is \emph{feasible} for $G$ if it satisfies every edge, and
+    $\viol(H,G)$ is the number of edges it does not satisfy.
+  \item $\amb(H)=\{x: H(x)=\both\}$. $H$ is \emph{consistent} if $\amb(H)=\emptyset$. A
+    learner is consistent if all its outputs are.
+  \item A contradiction at $x$ is \emph{justified} by $G$ if $G$ has a closed walk of odd
+    length through $x$: following the constraints from $x$ forces $x$ to differ from
+    itself.
+  \item $H$ is \emph{correct} for $G$ if it is feasible and every $x\in\amb(H)$ is
+    justified.
+\end{enumerate}
+\end{definition}
+
+\begin{remark}[Relation to list prediction]\label{rem:list}
+A tolerant learner is a list learner with lists of size at most two, as in list online
+classification \citep{moran2023list}. With only two labels, a learner that always predicts
+$\both$ never errs in the usual sense, so list prediction alone is trivial here. Two things
+differ. Feedback is relational, and no ground-truth labelling need exist; and a list of
+size two must be justified by the data. Without the second condition, the tolerant
+learner's success would be trivial.
+\end{remark}
+
+\begin{example}\label{ex:triangle}
+Let $G$ be a triangle (\cref{fig:triangle}). Any two of its constraints can be satisfied
+consistently, but not all three. Labelling one vertex $\both$ satisfies all three, and that
+contradiction is justified.
+\end{example}
+
+
+\section{Results}\label{sec:results}
+
+\subsection{Fixed contexts}
+
+\begin{theorem}[Threshold]\label{thm:threshold}
+A consistent labelling feasible for $G$ exists if and only if $G$ has no odd cycle. More
+generally, for $S\subseteq\X$, a feasible labelling with $\amb(H)\subseteq S$ exists if and
+only if $G-S$ has no odd cycle.
+\end{theorem}
+\begin{proof}[Proof sketch]
+The first part is the classical fact that a graph is $2$-colourable iff it has no odd cycle.
+For the second, an edge with an endpoint labelled $\both$ is always satisfied, so only the
+edges of $G-S$ constrain the remaining labels.
+\end{proof}
+
+\begin{theorem}[Every conflict is paid for]\label{thm:cost}
+If $G$ contains $d$ pairwise vertex-disjoint odd cycles, then every labelling $H$ satisfies
+\[
+  \viol(H,G)+|\amb(H)|\;\ge\; d .
+\]
+\end{theorem}
+\begin{proof}[Proof sketch]
+By \cref{thm:threshold}, each of the cycles contains a vertex labelled $\both$ or a violated
+edge. The cycles are disjoint, so these are distinct.
+\end{proof}
+
+\begin{corollary}\label{cor:scale}
+For every $b$ there is a context in which every consistent labelling violates more than $b$
+constraints, while a labelling with $b+1$ contradictions violates none.
+\end{corollary}
+
+\subsection{Online learning}
+
+Say that a learner \emph{fails} at round $t$ if $H_t$ is not feasible for $G_t$.
+
+\begin{theorem}[Online threshold]\label{thm:online}
+Fix a stream $e_1,\dots,e_T$. Some consistent learner never fails on it if and only if $G_T$
+has no odd cycle. If an odd cycle first appears at round $\tau$, then every consistent
+learner fails at \emph{every} round $t\ge\tau$, and so at least $T-\tau+1$ times.
+\end{theorem}
+
+\noindent
+This holds even with unlimited memory, computation and revision, so it is not a statement
+about resources.
+
+\begin{theorem}[Contradiction is necessary]\label{thm:necessary}
+Let a learner be correct at every round of a stream. Then for every $t$,
+\[
+  \amb(H_t)\neq\emptyset \iff G_t \text{ contains an odd cycle}.
+\]
+Such a learner exists for every stream.
+\end{theorem}
+\begin{proof}[Proof sketch]
+($\Leftarrow$) $H_t$ is feasible, so by \cref{thm:threshold} it is not consistent.
+($\Rightarrow$) Any $x\in\amb(H_t)$ is justified, so $G_t$ has an odd closed walk and hence
+an odd cycle. For existence, keep a set $S$, initially empty. When $e_t$ arrives, if
+$G_t-S$ is bipartite, leave $S$ alone; otherwise add one endpoint of $e_t$ to $S$. Output
+$\both$ on $S$ and a $2$-colouring of $G_t-S$ elsewhere. The endpoint added lies on an odd
+closed walk of $G_t$, so it is justified, and it stays justified as edges arrive.
+\end{proof}
+
+\subsection{How many contradictions?}
+
+Let $\oct(G)$ be the odd cycle transversal number: the least $|S|$ such that $G-S$ has no odd
+cycle. Call $H$ \emph{exact} for $G$ if it is feasible and $|\amb(H)|=\oct(G)$.
+
+\begin{theorem}[Exactness]\label{thm:exact}
+\leavevmode
+\begin{enumerate}
+  \item Every labelling feasible for $G$ has $|\amb(H)|\ge\oct(G)$, and exact labellings
+    always exist. Some learner is exact at every round of every stream.
+  \item Every exact labelling is correct: if no contradiction is wasted, each is justified.
+  \item $\oct(G_t)\le\oct(G_{t+1})\le\oct(G_t)+1$, and $\oct(G)=0$ iff $G$ has no odd cycle.
+  \item $\oct$ is unbounded: it is at least the number of vertex-disjoint odd cycles.
+\end{enumerate}
+\end{theorem}
+
+\noindent
+So $k=\oct(G)$ is a natural parameter for how contradictory a context is. Deciding
+whether $\oct(G)\le k$ is NP-complete in general but fixed-parameter tractable in $k$ \citep{reed2004}. The learner in
+the proof of \cref{thm:necessary} never retracts a contradiction, and can exceed $k$: on two
+triangles sharing a vertex it may use two contradictions where one is enough.
+
+\section{What is and is not new}
+
+\Cref{thm:threshold,thm:cost,thm:exact} are short consequences of standard facts about
+bipartite graphs and odd cycle transversals. The separation in \cref{thm:online} comes from
+what a learner is allowed to \emph{output}, not from better use of data: in hindsight, no
+consistent labelling does better than the best consistent learner. What we propose as the
+contribution is the model, in which contradiction is a possible output that must be
+justified, and the statement that in this model it is sometimes the only correct output.
+
+\paragraph{Closest work we know of.} \citet{wiehagen1994} exhibit a problem that no
+polynomial-time consistent learner solves unless $\mathrm{P}=\mathrm{NP}$, although an
+inconsistent one does. There ``inconsistent'' means disagreeing with data already seen; the
+data itself is never contradictory. \citet{abramsky2020} relates data that is locally
+consistent but globally inconsistent to paraconsistent logic, without a learner. Our search
+of the literature has been brief, and pointers would be very welcome.
+
+\section{Open questions}
+
+\begin{enumerate}
+  \item \textbf{Size and shape of inconsistency.} The constraint $y\ne y'$ is linear over
+    $\mathbb{F}_2$, and every minimal inconsistency is an odd cycle. What replaces
+    $\oct$ for richer constraints? For ``these three labels are not all equal'', deciding
+    whether a consistent labelling exists is already NP-complete \citep{schaefer1978}, which
+    suggests a second, computational threshold governed by the type of constraint.
+  \item \textbf{The price of never retracting.} If contradictions, once output, must be
+    kept, how large can $|\amb(H_t)|$ be forced to be compared with $\oct(G_t)$?
+  \item \textbf{The right learning model.} Is there a natural mistake bound or regret
+    notion, charging for both violations and contradictions, with a combinatorial dimension
+    playing the role of the Littlestone dimension?
+  \item \textbf{Bounded learners.} What changes with limited memory or time per round?
+\end{enumerate}
+
+\appendix
+\section{Formalisation}
+
+The results are checked in Lean~4 without additional libraries, without unfinished proofs,
+and without the axiom of choice or excluded middle. In the formal development a context is a
+list of constraints, and ``odd cycle'' means a closed walk of odd length, which exists iff an
+odd cycle does.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result & File & Lean name \\
+\midrule
+\Cref{thm:threshold} & \lean{Threshold.lean} & \lean{Context.threshold}, \lean{Context.threshold\_with\_both} \\
+\Cref{thm:cost} & \lean{Threshold.lean} & \lean{Context.Separate.cost} \\
+Corollary~\ref{cor:scale} & \lean{Threshold.lean} & \lean{Context.scale} \\
+\Cref{thm:online} & \lean{Learner.lean} & \lean{Learner.online\_threshold}, \\
+ & & \lean{Learner.Consistent.never\_recovers} \\
+\Cref{thm:necessary} & \lean{Necessity.lean} & \lean{Learner.AlwaysRight.both\_is\_necessary}, \\
+ & & \lean{Learner.holding\_always\_right} \\
+\Cref{thm:exact}(1) & \lean{Need.lean} & \lean{Work.HonoursAll.need\_le}, \lean{Learner.exactly\_as\_needed} \\
+\Cref{thm:exact}(2) & \lean{Need.lean} & \lean{Work.Exact.right} \\
+\Cref{thm:exact}(3) & \lean{Need.lean} & \lean{Context.need\_grows}, \lean{Context.need\_step}, \\
+ & & \lean{Context.need\_eq\_zero} \\
+\Cref{thm:exact}(4) & \lean{Need.lean} & \lean{Context.Separate.le\_need}, \lean{Context.need\_unbounded} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+The Lean files use plainer words: a constraint is a \emph{view}, a labelling is a \emph{work},
+``satisfies'' is \emph{honours}, ``justified'' is \emph{earned}, ``correct'' is \emph{right},
+and $\oct$ is \emph{need}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}

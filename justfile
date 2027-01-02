@@ -70,3 +70,7 @@ read file:
 # Check that no theorem uses classical logic (or sorry).
 axioms:
     ./scripts/check-axioms.sh
+
+# Compile the write-up to paper/threshold.pdf.
+paper:
+    cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error threshold.tex

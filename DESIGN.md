@@ -171,6 +171,7 @@ it used, and runs `lake build`. Zips are ignored by git.
   yet.
 - `Necessity.lean` — when "both" is a mistake and when it is unavoidable.
 - `Need.lean` — the fewest "boths" a context needs (k).
+- `paper/` — the LaTeX write-up, in learning-theory terms. `just paper` compiles it.
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 
