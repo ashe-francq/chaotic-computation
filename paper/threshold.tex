@@ -48,7 +48,7 @@ are formalised in Lean~4.
 
 \section{Premise}
 
-Learning theory usually assumes that a correct answer is a single label. Many bodies of
+Supervised learning usually assumes that a correct answer is a single label. Many bodies of
 knowledge are not like that: each part is coherent, but the parts do not fit together.
 Creative work is the motivating case. A painting such as Malevich's \emph{White on White}
 answers to a tradition that disagrees with itself, and resolving the disagreement would
@@ -73,10 +73,11 @@ false, and both. It is convenient to write them as the non-empty sets of classic
 There is deliberately no fourth value $\emptyset$ for ``neither''. Two points matter here.
 
 \begin{itemize}
-  \item \textbf{Compounds are evaluated pointwise.} A compound can be read as true if
-    \emph{some} choice of classical labels for its parts makes it true. In particular, for
+  \item \textbf{Connectives act pointwise on sets.} The value of a connective is the set of
+    classical results obtained by choosing one label from each argument, independently. So
+    for
     $A,A'\in\{\{0\},\{1\},\both\}$, the statement ``$A$ and $A'$ differ'' is at least true
-    iff there is $y\in\{0,1\}$ with $y\in A$ and $1-y\in A'$.
+    (its value contains $1$) iff there is $y\in\{0,1\}$ with $y\in A$ and $1-y\in A'$.
   \item \textbf{Contradictions stay local.} Classically, one contradiction entails
     everything. Here, labelling $x$ with $\both$ says nothing about an unrelated $x'$. This
     is what makes it meaningful to ask \emph{where} contradictions are needed and
@@ -135,6 +136,26 @@ Let $H$ be a labelling and $G$ a constraint graph.
     justified.
 \end{enumerate}
 \end{definition}
+
+\begin{remark}[Terminology]\label{rem:terms}
+``Consistent'' is meant in the logician's sense: the output contains no contradiction. What
+learning theory calls consistency with the data is here called \emph{feasibility}. So a
+consistent learner may fail to fit the data, and \cref{thm:online} says when it must.
+\end{remark}
+
+\begin{remark}[What kind of online model this is]\label{rem:online}
+The learner sees $e_t$ before it outputs $H_t$, and is judged on everything seen so far. This is
+online in the sense that it cannot see ahead, but it does not predict labels before they are
+revealed, and nothing here concerns generalisation to unseen constraints. Finding the right
+predictive version is an open question (\cref{sec:open}).
+\end{remark}
+
+\begin{remark}[Justification is lenient]\label{rem:lenient}
+If a connected component of $G$ contains an odd cycle, every vertex in it lies on an odd closed
+walk, so a contradiction is justified anywhere in that component. Correctness therefore rules
+out contradictions where there is no conflict, but not extra ones where there is. Exactness,
+in \cref{sec:howmany}, rules out both.
+\end{remark}
 
 \begin{remark}[Relation to list prediction]\label{rem:list}
 A tolerant learner is a list learner with lists of size at most two, as in list online
@@ -213,7 +234,7 @@ $\both$ on $S$ and a $2$-colouring of $G_t-S$ elsewhere. The endpoint added lies
 closed walk of $G_t$, so it is justified, and it stays justified as edges arrive.
 \end{proof}
 
-\subsection{How many contradictions?}
+\subsection{How many contradictions?}\label{sec:howmany}
 
 Let $\oct(G)$ be the odd cycle transversal number: the least $|S|$ such that $G-S$ has no odd
 cycle. Call $H$ \emph{exact} for $G$ if it is feasible and $|\amb(H)|=\oct(G)$.
@@ -237,8 +258,8 @@ triangles sharing a vertex it may use two contradictions where one is enough.
 
 \section{What is and is not new}
 
-\Cref{thm:threshold,thm:cost,thm:exact} are short consequences of standard facts about
-bipartite graphs and odd cycle transversals. The separation in \cref{thm:online} comes from
+All the proofs are short, and \cref{thm:threshold,thm:cost,thm:exact} follow from standard facts
+about bipartite graphs and odd cycle transversals. The separation in \cref{thm:online} comes from
 what a learner is allowed to \emph{output}, not from better use of data: in hindsight, no
 consistent labelling does better than the best consistent learner. What we propose as the
 contribution is the model, in which contradiction is a possible output that must be
@@ -251,7 +272,7 @@ data itself is never contradictory. \citet{abramsky2020} relates data that is lo
 consistent but globally inconsistent to paraconsistent logic, without a learner. Our search
 of the literature has been brief, and pointers would be very welcome.
 
-\section{Open questions}
+\section{Open questions}\label{sec:open}
 
 \begin{enumerate}
   \item \textbf{Size and shape of inconsistency.} The constraint $y\ne y'$ is linear over
@@ -261,9 +282,10 @@ of the literature has been brief, and pointers would be very welcome.
     suggests a second, computational threshold governed by the type of constraint.
   \item \textbf{The price of never retracting.} If contradictions, once output, must be
     kept, how large can $|\amb(H_t)|$ be forced to be compared with $\oct(G_t)$?
-  \item \textbf{The right learning model.} Is there a natural mistake bound or regret
-    notion, charging for both violations and contradictions, with a combinatorial dimension
-    playing the role of the Littlestone dimension?
+  \item \textbf{The right learning model.} Is there a predictive version, where the learner
+    must commit before each constraint is revealed, with a natural mistake bound or regret
+    notion charging for both violations and contradictions? Would a combinatorial dimension
+    play the role of the Littlestone dimension?
   \item \textbf{Bounded learners.} What changes with limited memory or time per round?
 \end{enumerate}
 
@@ -273,7 +295,8 @@ of the literature has been brief, and pointers would be very welcome.
 The results are checked in Lean~4 without additional libraries, without unfinished proofs,
 and without the axiom of choice or excluded middle. In the formal development a context is a
 list of constraints, and ``odd cycle'' means a closed walk of odd length, which exists iff an
-odd cycle does.
+odd cycle does. That equivalence, and the complexity results we cite, are standard and are not
+formalised.
 
 \begin{center}
 \begin{tabular}{@{}lll@{}}
